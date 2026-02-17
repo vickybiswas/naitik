@@ -58,7 +58,7 @@ class RBACService:
         user_roles = await role_crud.get_user_roles(db, user_id)
         
         for user_role in user_roles:
-            if user_role.role and user_role.role.access_level == RoleAccessLevel.GLOBAL:
+            if user_role.role and user_role.role.access_level == 'global':
                 return True
         
         return False
@@ -80,11 +80,12 @@ class RBACService:
         
         for user_role in user_roles:
             if user_role.role:
-                if user_role.role.access_level == RoleAccessLevel.GLOBAL:
+                access = user_role.role.access_level
+                if access == 'global':
                     has_global = True
-                elif user_role.role.access_level == RoleAccessLevel.EVENT:
+                elif access == 'event':
                     has_event = True
-                elif user_role.role.access_level == RoleAccessLevel.VIEW_ONLY:
+                elif access == 'view-only':
                     has_view_only = True
         
         if has_global:
