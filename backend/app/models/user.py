@@ -11,16 +11,11 @@ import enum
 from app.core.database import Base
 
 
-class RoleAccessLevel(enum.Enum):
-    """Role access level enum."""
-    global_ = "global"
+class RoleAccessLevel(str, enum.Enum):
+    """Role access level enum - values match DB enum values exactly."""
+    global_ = "global"  # Using underscore suffix to avoid Python keyword
     event = "event"
     view_only = "view-only"
-    
-    # Aliases for compatibility
-    GLOBAL = "global"
-    EVENT = "event"
-    VIEW_ONLY = "view-only"
 
 
 class User(Base):
