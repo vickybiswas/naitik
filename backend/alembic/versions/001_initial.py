@@ -23,29 +23,51 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Create all tables from db.sql schema."""
     
-    # Execute raw SQL for enum creation and table setup
-    # This matches the provided db.sql exactly
-    
     conn = op.get_bind()
     
-    # Create enums if they don't exist
+    # Create enums one by one
     conn.execute(sa.text("""
         DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'event_status') THEN
                 CREATE TYPE event_status AS ENUM ('planning','in-progress','completed','cancelled');
             END IF;
+        END $$;
+    """))
+    
+    conn.execute(sa.text("""
+        DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'task_status') THEN
                 CREATE TYPE task_status AS ENUM ('pending','in-progress','on-hold','completed','cancelled');
             END IF;
+        END $$;
+    """))
+    
+    conn.execute(sa.text("""
+        DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'task_priority') THEN
                 CREATE TYPE task_priority AS ENUM ('low','medium','high','critical');
             END IF;
+        END $$;
+    """))
+    
+    conn.execute(sa.text("""
+        DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'role_access_level') THEN
                 CREATE TYPE role_access_level AS ENUM ('global','event','view-only');
             END IF;
+        END $$;
+    """))
+    
+    conn.execute(sa.text("""
+        DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'notification_type') THEN
                 CREATE TYPE notification_type AS ENUM ('task_assigned','task_completed','status_changed','dependency_ready','urgent_update');
             END IF;
+        END $$;
+    """))
+    
+    conn.execute(sa.text("""
+        DO $$ BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'audit_action') THEN
                 CREATE TYPE audit_action AS ENUM ('created','status_changed','assigned','comment_added','deleted');
             END IF;
@@ -65,7 +87,7 @@ def upgrade() -> None:
             updated_at timestamptz,
             deleted boolean NOT NULL DEFAULT false,
             deleted_at timestamptz
-        );
+        )
     """))
     
     # Create workflow_nodes table
@@ -79,7 +101,7 @@ def upgrade() -> None:
             meta jsonb,
             created_at timestamptz NOT NULL DEFAULT now(),
             deleted boolean NOT NULL DEFAULT false
-        );
+        )
     """))
     
     # Create workflow_edges table
@@ -90,7 +112,7 @@ def upgrade() -> None:
             from_node uuid NOT NULL REFERENCES workflow_nodes(id) ON DELETE CASCADE,
             to_node uuid NOT NULL REFERENCES workflow_nodes(id) ON DELETE CASCADE,
             created_at timestamptz NOT NULL DEFAULT now()
-        );
+        )
     """))
     
     # Create users table
@@ -102,7 +124,7 @@ def upgrade() -> None:
             created_at timestamptz NOT NULL DEFAULT now(),
             deleted boolean NOT NULL DEFAULT false,
             deleted_at timestamptz
-        );
+        )
     """))
     
     # Create roles table
@@ -113,7 +135,7 @@ def upgrade() -> None:
             access_level role_access_level NOT NULL DEFAULT 'event',
             created_at timestamptz NOT NULL DEFAULT now(),
             deleted boolean NOT NULL DEFAULT false
-        );
+        )
     """))
     
     # Create permissions table
@@ -125,10 +147,10 @@ def upgrade() -> None:
             action text NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now(),
             deleted boolean NOT NULL DEFAULT false
-        );
+        )
     """))
     
-    # Create events table (after workflows for FK)
+    # Create events table
     conn.execute(sa.text("""
         CREATE TABLE IF NOT EXISTS events (
             id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -141,7 +163,7 @@ def upgrade() -> None:
             updated_at timestamptz,
             deleted boolean NOT NULL DEFAULT false,
             deleted_at timestamptz
-        );
+        )
     """))
     
     # Create role_permissions table
@@ -152,7 +174,7 @@ def upgrade() -> None:
             permission_id uuid NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
             created_at timestamptz NOT NULL DEFAULT now(),
             UNIQUE (role_id, permission_id)
-        );
+        )
     """))
     
     # Create user_roles table
@@ -164,7 +186,7 @@ def upgrade() -> None:
             event_id uuid REFERENCES events(id) ON DELETE CASCADE,
             created_at timestamptz NOT NULL DEFAULT now(),
             UNIQUE (user_id, role_id, event_id)
-        );
+        )
     """))
     
     # Create event_memberships table
@@ -176,7 +198,7 @@ def upgrade() -> None:
             role_id uuid,
             created_at timestamptz NOT NULL DEFAULT now(),
             UNIQUE (event_id, user_id)
-        );
+        )
     """))
     
     # Create tasks table
@@ -196,7 +218,7 @@ def upgrade() -> None:
             updated_at timestamptz,
             deleted boolean NOT NULL DEFAULT false,
             deleted_at timestamptz
-        );
+        )
     """))
     
     # Create task_dependencies table
@@ -207,7 +229,7 @@ def upgrade() -> None:
             depends_on_task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
             created_at timestamptz NOT NULL DEFAULT now(),
             UNIQUE (task_id, depends_on_task_id)
-        );
+        )
     """))
     
     # Create task_remarks table
@@ -219,7 +241,7 @@ def upgrade() -> None:
             remark text NOT NULL,
             action audit_action NOT NULL,
             created_at timestamptz NOT NULL DEFAULT now()
-        );
+        )
     """))
     
     # Create audit_trail table
@@ -233,7 +255,7 @@ def upgrade() -> None:
             new_value text,
             remarks text,
             timestamp timestamptz NOT NULL DEFAULT now()
-        );
+        )
     """))
     
     # Create notifications table
@@ -247,7 +269,7 @@ def upgrade() -> None:
             message text,
             read boolean NOT NULL DEFAULT false,
             created_at timestamptz NOT NULL DEFAULT now()
-        );
+        )
     """))
     
     # Create resource_locks table
@@ -260,19 +282,17 @@ def upgrade() -> None:
             locked_at timestamptz NOT NULL DEFAULT now(),
             expires_at timestamptz,
             UNIQUE (resource_type, resource_id)
-        );
+        )
     """))
     
-    # Create indexes
-    conn.execute(sa.text("""
-        CREATE INDEX IF NOT EXISTS idx_tasks_event ON tasks(event_id);
-        CREATE INDEX IF NOT EXISTS idx_tasks_assigned_user ON tasks(assigned_user_id);
-        CREATE INDEX IF NOT EXISTS idx_tasks_role ON tasks(role_id);
-        CREATE INDEX IF NOT EXISTS idx_task_deps_task ON task_dependencies(task_id);
-        CREATE INDEX IF NOT EXISTS idx_task_deps_depends_on ON task_dependencies(depends_on_task_id);
-        CREATE INDEX IF NOT EXISTS idx_user_roles_user ON user_roles(user_id);
-        CREATE INDEX IF NOT EXISTS idx_event_members ON event_memberships(event_id, user_id);
-    """))
+    # Create indexes separately
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_tasks_event ON tasks(event_id)"))
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_tasks_assigned_user ON tasks(assigned_user_id)"))
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_tasks_role ON tasks(role_id)"))
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_task_deps_task ON task_dependencies(task_id)"))
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_task_deps_depends_on ON task_dependencies(depends_on_task_id)"))
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_user_roles_user ON user_roles(user_id)"))
+    conn.execute(sa.text("CREATE INDEX IF NOT EXISTS idx_event_members ON event_memberships(event_id, user_id)"))
 
 
 def downgrade() -> None:
@@ -300,7 +320,7 @@ def downgrade() -> None:
     ]
     
     for table in tables:
-        conn.execute(sa.text(f"DROP TABLE IF EXISTS {table} CASCADE;"))
+        conn.execute(sa.text(f"DROP TABLE IF EXISTS {table} CASCADE"))
     
     # Drop enums
     enums = [
@@ -313,4 +333,4 @@ def downgrade() -> None:
     ]
     
     for enum in enums:
-        conn.execute(sa.text(f"DROP TYPE IF EXISTS {enum} CASCADE;"))
+        conn.execute(sa.text(f"DROP TYPE IF EXISTS {enum} CASCADE"))
