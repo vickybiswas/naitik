@@ -1,0 +1,799 @@
+{
+    "summary": "Exhaustive mapping of OpenAPI fields/endpoints to database tables/columns (UUID schema). Fields that require backend logic are indicated in notes.",
+    "components": {
+        "User": {
+            "openapi_fields": {
+                "id": {
+                    "type": "string (uuid)",
+                    "maps_to": {
+                        "table": "users",
+                        "column": "id"
+                    }
+                },
+                "email": {
+                    "maps_to": {
+                        "table": "users",
+                        "column": "email"
+                    }
+                },
+                "name": {
+                    "maps_to": {
+                        "table": "users",
+                        "column": "name"
+                    }
+                },
+                "role_id": {
+                    "maps_to": {
+                        "table": "user_roles",
+                        "column": "role_id"
+                    },
+                    "notes": "user_roles may contain multiple rows; backend must aggregate (global + event-scoped). role_id in components is primary role — backend should choose from user_roles or return array."
+                },
+                "created_at": {
+                    "maps_to": {
+                        "table": "users",
+                        "column": "created_at"
+                    }
+                }
+            }
+        },
+        "Role": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "roles",
+                        "column": "id"
+                    }
+                },
+                "name": {
+                    "maps_to": {
+                        "table": "roles",
+                        "column": "name"
+                    }
+                },
+                "access_level": {
+                    "maps_to": {
+                        "table": "roles",
+                        "column": "access_level"
+                    }
+                },
+                "permissions": {
+                    "maps_to": {
+                        "table": "role_permissions",
+                        "column": "permission_id"
+                    },
+                    "notes": "Backend should join role_permissions -> permissions to return permission ids or permission objects."
+                }
+            }
+        },
+        "Permission": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "permissions",
+                        "column": "id"
+                    }
+                },
+                "resource": {
+                    "maps_to": {
+                        "table": "permissions",
+                        "column": "resource"
+                    }
+                },
+                "action": {
+                    "maps_to": {
+                        "table": "permissions",
+                        "column": "action"
+                    }
+                }
+            }
+        },
+        "Event": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "id"
+                    }
+                },
+                "name": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "name"
+                    }
+                },
+                "description": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "description"
+                    }
+                },
+                "status": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "status"
+                    }
+                },
+                "workflow_id": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "workflow_id"
+                    },
+                    "notes": "workflow must exist in workflows"
+                },
+                "created_by": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "created_by"
+                    }
+                },
+                "created_at": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "created_at"
+                    }
+                },
+                "updated_at": {
+                    "maps_to": {
+                        "table": "events",
+                        "column": "updated_at"
+                    }
+                }
+            },
+            "notes": "Backend must instantiate tasks for event from workflow_nodes and create task_dependencies from workflow_edges upon event creation."
+        },
+        "Workflow": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "id"
+                    }
+                },
+                "name": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "name"
+                    }
+                },
+                "template_id": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "template_id"
+                    }
+                },
+                "is_template": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "is_template"
+                    }
+                },
+                "dag_definition": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "dag_definition"
+                    },
+                    "notes": "Also normalized to workflow_nodes and workflow_edges; backend must maintain both representations in sync."
+                },
+                "created_by": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "created_by"
+                    }
+                },
+                "created_at": {
+                    "maps_to": {
+                        "table": "workflows",
+                        "column": "created_at"
+                    }
+                }
+            }
+        },
+        "Task": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "id"
+                    }
+                },
+                "event_id": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "event_id"
+                    }
+                },
+                "name": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "name"
+                    }
+                },
+                "description": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "description"
+                    }
+                },
+                "status": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "status"
+                    }
+                },
+                "assigned_user_id": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "assigned_user_id"
+                    }
+                },
+                "role_id": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "role_id"
+                    }
+                },
+                "priority": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "priority"
+                    }
+                },
+                "dependencies": {
+                    "maps_to": {
+                        "table": "task_dependencies",
+                        "column": "depends_on_task_id"
+                    },
+                    "notes": "Stored as multiple rows in task_dependencies; backend should return as array."
+                },
+                "remarks": {
+                    "maps_to": [
+                        {
+                            "table": "tasks",
+                            "column": "remarks"
+                        },
+                        {
+                            "table": "task_remarks",
+                            "columns": [
+                                "actor_user_id",
+                                "remark",
+                                "action",
+                                "created_at"
+                            ]
+                        }
+                    ],
+                    "notes": "tasks.remarks stores latest remark; historical remarks are in task_remarks."
+                },
+                "created_at": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "created_at"
+                    }
+                },
+                "updated_at": {
+                    "maps_to": {
+                        "table": "tasks",
+                        "column": "updated_at"
+                    }
+                }
+            }
+        },
+        "Audit": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "id"
+                    }
+                },
+                "task_id": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "task_id"
+                    }
+                },
+                "action": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "action"
+                    }
+                },
+                "user_id": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "user_id"
+                    }
+                },
+                "old_value": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "old_value"
+                    }
+                },
+                "new_value": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "new_value"
+                    }
+                },
+                "remarks": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "remarks"
+                    }
+                },
+                "timestamp": {
+                    "maps_to": {
+                        "table": "audit_trail",
+                        "column": "timestamp"
+                    }
+                }
+            }
+        },
+        "Notification": {
+            "openapi_fields": {
+                "id": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "id"
+                    }
+                },
+                "type": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "type"
+                    }
+                },
+                "task_id": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "task_id"
+                    }
+                },
+                "user_id": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "user_id"
+                    }
+                },
+                "title": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "title"
+                    }
+                },
+                "message": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "message"
+                    }
+                },
+                "read": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "read"
+                    }
+                },
+                "created_at": {
+                    "maps_to": {
+                        "table": "notifications",
+                        "column": "created_at"
+                    }
+                }
+            }
+        }
+    },
+    "paths": {
+        "/events": {
+            "GET": {
+                "operationId": "listEvents",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "events",
+                        "column": "id"
+                    },
+                    "name": {
+                        "table": "events",
+                        "column": "name"
+                    },
+                    "description": {
+                        "table": "events",
+                        "column": "description"
+                    },
+                    "status": {
+                        "table": "events",
+                        "column": "status"
+                    },
+                    "workflow_id": {
+                        "table": "events",
+                        "column": "workflow_id"
+                    },
+                    "created_by": {
+                        "table": "events",
+                        "column": "created_by"
+                    },
+                    "created_at": {
+                        "table": "events",
+                        "column": "created_at"
+                    },
+                    "updated_at": {
+                        "table": "events",
+                        "column": "updated_at"
+                    }
+                }
+            },
+            "POST": {
+                "operationId": "createEvent",
+                "maps_request_body": {
+                    "id": {
+                        "table": "events",
+                        "column": "id",
+                        "notes": "optional; backend may ignore client-provided id and use gen_random_uuid()"
+                    },
+                    "name": {
+                        "table": "events",
+                        "column": "name"
+                    },
+                    "description": {
+                        "table": "events",
+                        "column": "description"
+                    },
+                    "status": {
+                        "table": "events",
+                        "column": "status"
+                    },
+                    "workflow_id": {
+                        "table": "events",
+                        "column": "workflow_id"
+                    },
+                    "created_by": {
+                        "table": "events",
+                        "column": "created_by"
+                    },
+                    "created_at": {
+                        "table": "events",
+                        "column": "created_at",
+                        "notes": "backend will set created_at default"
+                    }
+                },
+                "backend_actions_required": [
+                    "Validate workflow exists in workflows",
+                    "Instantiate tasks: create tasks rows for each workflow_node (map workflow_node.id -> created task id).",
+                    "Create task_dependencies from workflow_edges mapping nodes -> created task IDs.",
+                    "Create event_memberships (seed creator).",
+                    "Insert audit_trail entries for event and task creations."
+                ]
+            }
+        },
+        "/tasks": {
+            "GET": {
+                "operationId": "listTasks",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "tasks",
+                        "column": "id"
+                    },
+                    "event_id": {
+                        "table": "tasks",
+                        "column": "event_id"
+                    },
+                    "name": {
+                        "table": "tasks",
+                        "column": "name"
+                    },
+                    "description": {
+                        "table": "tasks",
+                        "column": "description"
+                    },
+                    "status": {
+                        "table": "tasks",
+                        "column": "status"
+                    },
+                    "assigned_user_id": {
+                        "table": "tasks",
+                        "column": "assigned_user_id"
+                    },
+                    "role_id": {
+                        "table": "tasks",
+                        "column": "role_id"
+                    },
+                    "priority": {
+                        "table": "tasks",
+                        "column": "priority"
+                    },
+                    "dependencies": {
+                        "table": "task_dependencies",
+                        "column": "depends_on_task_id",
+                        "notes": "Backend must query task_dependencies and return array of uuids"
+                    },
+                    "remarks": {
+                        "tables": [
+                            "tasks",
+                            "task_remarks"
+                        ],
+                        "notes": "Return latest from tasks.remarks and history from task_remarks"
+                    },
+                    "created_at": {
+                        "table": "tasks",
+                        "column": "created_at"
+                    },
+                    "updated_at": {
+                        "table": "tasks",
+                        "column": "updated_at"
+                    }
+                }
+            }
+        },
+        "/tasks/{id}": {
+            "PUT": {
+                "operationId": "updateTask",
+                "maps_path_param": {
+                    "id": {
+                        "table": "tasks",
+                        "column": "id"
+                    }
+                },
+                "maps_request_body": {
+                    "status": {
+                        "table": "tasks",
+                        "column": "status",
+                        "notes": "backend must validate allowed transitions via state machine"
+                    },
+                    "remarks": {
+                        "table": "task_remarks",
+                        "column": "remark",
+                        "notes": "backend must insert new task_remarks record and update tasks.remarks with latest value"
+                    },
+                    "assigned_user_id": {
+                        "table": "tasks",
+                        "column": "assigned_user_id",
+                        "notes": "backend must enforce single assignee and insert a task_remarks and audit_trail record for assignment/reassignment"
+                    }
+                },
+                "backend_actions_required": [
+                    "Validate caller permissions via user_roles -> role_permissions (do not trust JWT role)",
+                    "Enforce state transition rules (TODO -> WIP -> VALIDATE -> DONE etc.)",
+                    "Require remark when assigning/reassigning or moving to BLOCKED as per PRD",
+                    "Use advisory lock (pg_try_advisory_xact_lock) or resource_locks to prevent concurrent conflicting updates",
+                    "Insert audit_trail and task_remarks entries for changes"
+                ],
+                "maps_response": {
+                    "Task": {
+                        "table": "tasks",
+                        "columns": [
+                            "id",
+                            "event_id",
+                            "name",
+                            "status",
+                            "assigned_user_id",
+                            "role_id",
+                            "priority",
+                            "remarks",
+                            "created_at",
+                            "updated_at"
+                        ]
+                    }
+                }
+            }
+        },
+        "/workflows": {
+            "GET": {
+                "operationId": "listWorkflows",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "workflows",
+                        "column": "id"
+                    },
+                    "name": {
+                        "table": "workflows",
+                        "column": "name"
+                    },
+                    "template_id": {
+                        "table": "workflows",
+                        "column": "template_id"
+                    },
+                    "is_template": {
+                        "table": "workflows",
+                        "column": "is_template"
+                    },
+                    "dag_definition": {
+                        "table": "workflows",
+                        "column": "dag_definition",
+                        "notes": "backend should also return nodes/edges from workflow_nodes/workflow_edges for normalized view"
+                    },
+                    "created_by": {
+                        "table": "workflows",
+                        "column": "created_by"
+                    },
+                    "created_at": {
+                        "table": "workflows",
+                        "column": "created_at"
+                    }
+                }
+            }
+        },
+        "/roles": {
+            "GET": {
+                "operationId": "listRoles",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "roles",
+                        "column": "id"
+                    },
+                    "name": {
+                        "table": "roles",
+                        "column": "name"
+                    },
+                    "access_level": {
+                        "table": "roles",
+                        "column": "access_level"
+                    },
+                    "permissions": {
+                        "table": "role_permissions",
+                        "column": "permission_id",
+                        "notes": "Backend join role_permissions -> permissions to return permission objects or ids."
+                    }
+                }
+            }
+        },
+        "/users": {
+            "GET": {
+                "operationId": "listUsers",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "users",
+                        "column": "id"
+                    },
+                    "email": {
+                        "table": "users",
+                        "column": "email"
+                    },
+                    "name": {
+                        "table": "users",
+                        "column": "name"
+                    },
+                    "role_id": {
+                        "table": "user_roles",
+                        "column": "role_id",
+                        "notes": "Aggregate user_roles; return primary or list"
+                    },
+                    "created_at": {
+                        "table": "users",
+                        "column": "created_at"
+                    }
+                }
+            }
+        },
+        "/audit": {
+            "GET": {
+                "operationId": "listAudit",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "audit_trail",
+                        "column": "id"
+                    },
+                    "task_id": {
+                        "table": "audit_trail",
+                        "column": "task_id"
+                    },
+                    "action": {
+                        "table": "audit_trail",
+                        "column": "action"
+                    },
+                    "user_id": {
+                        "table": "audit_trail",
+                        "column": "user_id"
+                    },
+                    "old_value": {
+                        "table": "audit_trail",
+                        "column": "old_value"
+                    },
+                    "new_value": {
+                        "table": "audit_trail",
+                        "column": "new_value"
+                    },
+                    "remarks": {
+                        "table": "audit_trail",
+                        "column": "remarks"
+                    },
+                    "timestamp": {
+                        "table": "audit_trail",
+                        "column": "timestamp"
+                    }
+                }
+            },
+            "POST": {
+                "operationId": "createAudit",
+                "maps_request_body": {
+                    "task_id": {
+                        "table": "audit_trail",
+                        "column": "task_id"
+                    },
+                    "action": {
+                        "table": "audit_trail",
+                        "column": "action"
+                    },
+                    "user_id": {
+                        "table": "audit_trail",
+                        "column": "user_id"
+                    },
+                    "old_value": {
+                        "table": "audit_trail",
+                        "column": "old_value"
+                    },
+                    "new_value": {
+                        "table": "audit_trail",
+                        "column": "new_value"
+                    },
+                    "remarks": {
+                        "table": "audit_trail",
+                        "column": "remarks"
+                    }
+                },
+                "backend_note": "API should be restricted; normally audit entries are created by backend workflows, not client-side. Use service role for trusted inserts."
+            }
+        },
+        "/notifications": {
+            "GET": {
+                "operationId": "listNotifications",
+                "maps_response_fields": {
+                    "id": {
+                        "table": "notifications",
+                        "column": "id"
+                    },
+                    "type": {
+                        "table": "notifications",
+                        "column": "type"
+                    },
+                    "task_id": {
+                        "table": "notifications",
+                        "column": "task_id"
+                    },
+                    "user_id": {
+                        "table": "notifications",
+                        "column": "user_id"
+                    },
+                    "title": {
+                        "table": "notifications",
+                        "column": "title"
+                    },
+                    "message": {
+                        "table": "notifications",
+                        "column": "message"
+                    },
+                    "read": {
+                        "table": "notifications",
+                        "column": "read"
+                    },
+                    "created_at": {
+                        "table": "notifications",
+                        "column": "created_at"
+                    }
+                }
+            }
+        }
+    },
+    "normalization_notes": {
+        "workflow_dag": {
+            "openapi_storage": "workflows.dag_definition (jsonb)",
+            "normalized": "workflow_nodes (per node), workflow_edges (per edge)",
+            "backend_responsibility": "When writing a workflow dag_definition, backend must also populate workflow_nodes and workflow_edges; implement circular-dependency detection at backend before inserts."
+        },
+        "task_dependencies": {
+            "openapi_field": "Task.dependencies (array of task ids)",
+            "db_storage": "task_dependencies (rows)",
+            "backend_responsibility": "When instantiating tasks for event, map workflow_edges to concrete task_dependencies using created task ids. When returning a Task, assemble dependencies array from task_dependencies."
+        },
+        "role_permissions_user_roles": {
+            "notes": "Permissions are DB-driven. Backend must compute effective permissions for a user by unioning user_roles (global + event) and role_permissions."
+        },
+        "soft_delete": {
+            "note": "Soft-delete implemented via deleted boolean + deleted_at timestamptz. Backend must set these fields; RLS policies may be extended to filter out deleted rows (e.g., WHERE deleted = false) as needed."
+        }
+    },
+    "gaps_and_flags": {
+        "workflow.node.id_vs_node_key": "OpenAPI workflow.dag_definition uses node ids like 'node-1'. In normalized tables workflow_nodes.id is uuid and node_key stores original 'node-1'. Backend must map node_key -> uuid during instantiation.",
+        "openapi_user.id_type": "OpenAPI uses string ids. SQL uses uuid. Ensure auth.uid() returns uuid; otherwise change users.id to text or remove casting in policies.",
+        "notifications_insert_policy": "Policy currently requires service or admin for inserts. If you want clients to insert notifications, modify policy accordingly."
+    }
+}
