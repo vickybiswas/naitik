@@ -42,9 +42,9 @@ class Role(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = Column(String, nullable=False)
     access_level = Column(
-        SQLEnum(RoleAccessLevel, name='role_access_level', create_type=False),
+        SQLEnum('global', 'event', 'view-only', name='role_access_level', create_type=False),
         nullable=False,
-        default=RoleAccessLevel.EVENT
+        default='event'
     )
     created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     deleted = Column(Boolean, nullable=False, default=False)
