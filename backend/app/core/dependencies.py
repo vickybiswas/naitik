@@ -143,23 +143,25 @@ class PermissionChecker:
         self.action = action
 
     async def __call__(self, user: Annotated[User, Depends(get_current_user)], db: Annotated[AsyncSession, Depends(get_db)]):
-        # Check if user has permission
-        # This is a complex check involving roles and permissions
-        # For MVP/Demo, we might simplify or implement full RBAC logic here
-        
         # 1. Check global admin/superadmin
-        # If we had a mechanism to check global roles easily:
         for user_role in user.roles:
             if user_role.role and user_role.role.access_level == AccessLevel.GLOBAL:
                 return True
                 
-        # 2. Check specific permission
-        # ... Implementation of permission check ...
-        # For now allowing all authenticated users if no strict checking logic is ready
-        # OR raising 403
+        # 2. Check specific permission across all user's roles
+        # Collect all permission pairs (resource, action) for the user
+        for user_role in user.roles:
+            if not user_role.role:
+                continue
+            for perm in user_role.role.permissions:
+                if perm.resource == self.resource and perm.action == self.action:
+                    return True
         
-        # Real implementation should query DB for permissions associated with user's roles
-        return True
+        # 3. Fail if no matching permission found
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Not enough permissions for {self.resource}:{self.action}"
+        )
 
 async def require_admin(
     user: Annotated[User, Depends(get_current_user)]

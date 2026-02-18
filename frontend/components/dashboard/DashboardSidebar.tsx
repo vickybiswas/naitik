@@ -26,14 +26,15 @@ export function DashboardSidebar() {
 
   const mainNavItems = [
     { href: '/dashboard', label: 'Overview', icon: LayoutGrid },
+    { href: '/dashboard/users', label: 'Users', icon: Users },
     { href: '/dashboard/board', label: 'Kanban Board', icon: KanbanSquare },
     { href: '/dashboard/events', label: 'Events', icon: Archive },
     { href: '/dashboard/settings', label: 'Settings', icon: Settings },
   ];
 
   const adminNavItems = [
-    { href: '/dashboard/admin', label: 'Admin Dashboard', icon: Users },
-    { href: '/dashboard/admin/workflows', label: 'Workflow Builder', icon: Settings },
+    { href: '/dashboard/admin', label: 'Admin Dashboard', icon: Settings },
+    { href: '/dashboard/admin/workflows', label: 'Workflow Builder', icon: LayoutGrid },
     { href: '/dashboard/admin/audit', label: 'Audit Trail', icon: BarChart3 },
   ];
 

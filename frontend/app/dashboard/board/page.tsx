@@ -3,258 +3,357 @@
 import { useState, useMemo } from 'react';
 import { useData } from '@/lib/contexts/DataContext';
 import { useAuth } from '@/lib/auth/authContext';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle
+} from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogTrigger
+} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { CheckCircle2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  CheckCircle2,
+  Plus,
+  Trash2,
+  MoreVertical,
+  Clock,
+  AlertCircle,
+  Filter,
+  User
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const statusOrder = ['pending', 'in-progress', 'on-hold', 'completed'];
 const statusColors = {
-  pending: 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400',
-  'in-progress': 'bg-blue-500/20 text-blue-700 dark:text-blue-400',
-  'on-hold': 'bg-amber-500/20 text-amber-700 dark:text-amber-400',
-  completed: 'bg-green-500/20 text-green-700 dark:text-green-400',
+  pending: 'bg-yellow-500/10 text-yellow-600 border-yellow-500/20',
+  'in-progress': 'bg-blue-500/10 text-blue-600 border-blue-500/20',
+  'on-hold': 'bg-amber-500/10 text-amber-600 border-amber-500/20',
+  completed: 'bg-green-500/10 text-green-600 border-green-500/20',
 };
 
 export default function KanbanBoardPage() {
   const { user } = useAuth();
-  const data = useData();
-  const tasks = data?.tasks || [];
-  const events = data?.events || [];
-  const updateTask = data?.updateTask;
-  const addAuditEntry = data?.addAuditEntry;
+  const {
+    tasks,
+    events,
+    updateTask,
+    createTask,
+    deleteTask,
+    addAuditEntry,
+    refetchData,
+    loading
+  } = useData();
+
   const [selectedTask, setSelectedTask] = useState<string | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string>('');
   const [remarks, setRemarks] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
-  // Get active events
-  const activeEvents = useMemo(() => {
-    return events.filter((e) => e.status !== 'completed');
-  }, [events]);
+  const [newTaskData, setNewTaskData] = useState({
+    name: '',
+    description: '',
+    event_id: '',
+    status: 'pending'
+  });
 
-  // Set default event on load
+  // RBAC Checks
+  const canCreateTask = user?.permissions?.some((p: any) => p.resource === 'task' && p.action === 'create') || user?.role_access_level === 'global';
+  const canDeleteTask = user?.permissions?.some((p: any) => p.resource === 'task' && p.action === 'delete') || user?.role_access_level === 'global';
+  const canUpdateTask = user?.permissions?.some((p: any) => p.resource === 'task' && p.action === 'update') || user?.role_access_level === 'global';
+
+  const activeEvents = useMemo(() => events.filter((e) => e.status !== 'completed'), [events]);
+
   useMemo(() => {
     if (!selectedEventId && activeEvents.length > 0) {
       setSelectedEventId(activeEvents[0].id);
     }
   }, [activeEvents, selectedEventId]);
 
-  // Filter tasks by selected event
   const eventTasks = useMemo(() => {
-    return tasks.filter((t) => t.event_id === selectedEventId);
+    return tasks.filter((t) => !selectedEventId || t.event_id === selectedEventId);
   }, [tasks, selectedEventId]);
 
-  // Group tasks by status
   const tasksByStatus = useMemo(() => {
-    return statusOrder.reduce(
-      (acc, status) => {
-        acc[status] = eventTasks.filter((t) => t.status === status);
-        return acc;
-      },
-      {} as Record<string, typeof eventTasks>
-    );
+    return statusOrder.reduce((acc, status) => {
+      acc[status] = eventTasks.filter((t) => t.status === status);
+      return acc;
+    }, {} as Record<string, typeof eventTasks>);
   }, [eventTasks]);
 
   const selectedTaskData = tasks.find((t) => t.id === selectedTask);
 
-  const handleStatusChange = (newStatus: string) => {
-    if (selectedTask && updateTask && user && addAuditEntry) {
+  const handleStatusChange = async (newStatus: string) => {
+    if (selectedTask && updateTask && user) {
       const task = tasks.find((t) => t.id === selectedTask);
-      
-      // Add audit entry
       addAuditEntry({
         task_id: selectedTask,
         action: 'status_changed',
         user_id: user.id,
         old_value: task?.status,
         new_value: newStatus,
-        remarks: remarks || `Status changed from ${task?.status} to ${newStatus}`,
+        remarks: `Status changed to ${newStatus}`,
       });
-      
-      // Update task with new status
-      updateTask(selectedTask, {
-        status: newStatus as any,
-        remarks: remarks || `Status changed to ${newStatus}`,
-      });
+      await updateTask(selectedTask, { status: newStatus as any });
+      refetchData();
     }
   };
 
-  const handleSave = async () => {
-    if (selectedTask && updateTask && user && remarks.trim() && addAuditEntry) {
-      setIsSaving(true);
-      try {
-        const task = tasks.find((t) => t.id === selectedTask);
-        
-        // Add audit entry for comment
-        addAuditEntry({
-          task_id: selectedTask,
-          action: 'comment_added',
-          user_id: user.id,
-          remarks,
-        });
-        
-        // Update task with new remarks
-        await updateTask(selectedTask, {
-          remarks,
-        });
-        
-        // Close and reset
-        setSelectedTask(null);
-        setRemarks('');
-      } finally {
-        setIsSaving(false);
-      }
+  const handleCreateTask = async () => {
+    const success = await createTask({
+      ...newTaskData,
+      event_id: selectedEventId || newTaskData.event_id
+    });
+    if (success) {
+      setIsCreateDialogOpen(false);
+      setNewTaskData({ name: '', description: '', event_id: '', status: 'pending' });
+      refetchData();
     }
   };
+
+  const handleDeleteTask = async (id: string) => {
+    if (confirm('Are you sure you want to delete this task?')) {
+      await deleteTask(id);
+      refetchData();
+    }
+  };
+
+  if (loading) return <div className="p-8">Loading board...</div>;
 
   return (
-    <>
-      <div className="flex-1 overflow-auto bg-background">
-        <div className="p-8 space-y-6">
-          {/* Header */}
-          <div className="space-y-4">
-            <h1 className="text-3xl font-bold text-foreground">Task Kanban Board</h1>
-            <div className="flex items-center gap-3">
-              <span className="text-sm text-foreground/60">Filter by Event:</span>
-              <select
-                value={selectedEventId}
-                onChange={(e) => setSelectedEventId(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-border bg-background text-foreground"
-              >
-                <option value="">All Events</option>
-                {activeEvents.map((event) => (
-                  <option key={event.id} value={event.id}>
-                    {event.name}
-                  </option>
+    <div className="flex-1 space-y-8 p-8 pt-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">Kanban Board</h2>
+          <p className="text-muted-foreground mt-1">Track and manage task progress across events.</p>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 bg-muted/50 p-1 rounded-lg border border-primary/10">
+            <Filter className="w-4 h-4 ml-2 text-muted-foreground" />
+            <Select value={selectedEventId} onValueChange={setSelectedEventId}>
+              <SelectTrigger className="w-[200px] border-none bg-transparent focus:ring-0">
+                <SelectValue placeholder="All Events" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="null">All Events</SelectItem>
+                {activeEvents.map(e => (
+                  <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
                 ))}
-              </select>
-            </div>
+              </SelectContent>
+            </Select>
           </div>
 
-          {/* Kanban Board */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pb-4">
-            {statusOrder.map((status) => (
-              <div key={status} className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-semibold text-foreground capitalize">{status.replace('-', ' ')}</h2>
-                  <span className="px-2 py-1 text-xs bg-muted text-foreground/70 rounded">{tasksByStatus[status].length}</span>
+          {canCreateTask && (
+            <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+              <DialogTrigger asChild>
+                <Button className="bg-primary hover:bg-primary/90 gap-2">
+                  <Plus className="w-4 h-4" />
+                  Add Task
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Create New Task</DialogTitle>
+                  <DialogDescription>Add a standalone task to an event.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="t-name">Task Name</Label>
+                    <Input
+                      id="t-name"
+                      value={newTaskData.name}
+                      onChange={(e) => setNewTaskData({ ...newTaskData, name: e.target.value })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="t-event">Event</Label>
+                    <Select
+                      value={newTaskData.event_id || selectedEventId}
+                      onValueChange={(val) => setNewTaskData({ ...newTaskData, event_id: val })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Event" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {activeEvents.map(e => (
+                          <SelectItem key={e.id} value={e.id}>{e.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="t-desc">Description</Label>
+                    <Textarea
+                      id="t-desc"
+                      value={newTaskData.description}
+                      onChange={(e) => setNewTaskData({ ...newTaskData, description: e.target.value })}
+                    />
+                  </div>
                 </div>
-
-                <div className="space-y-3 min-h-96 p-4 rounded-lg border-2 bg-muted/30 border-border">
-                  {tasksByStatus[status].map((task) => {
-                    const event = events.find((e) => e.id === task.event_id);
-                    return (
-                      <Card
-                        key={task.id}
-                        onClick={() => setSelectedTask(task.id)}
-                        className="cursor-pointer hover:shadow-md transition border-l-4 border-l-primary hover:bg-card/80"
-                      >
-                        <CardContent className="p-4 space-y-2">
-                          <p className="font-semibold text-foreground text-sm line-clamp-2">{task.name}</p>
-                          <p className="text-xs text-foreground/60">{event?.name || 'Unknown Event'}</p>
-                          <div className="flex items-center justify-between pt-2">
-                            <span className={`px-2 py-0.5 text-xs font-medium rounded capitalize ${statusColors[status as keyof typeof statusColors]}`}>
-                              {task.status}
-                            </span>
-                            {task.dependencies && task.dependencies.length > 0 && (
-                              <span className="text-xs text-foreground/50">Deps: {task.dependencies.length}</span>
-                            )}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                  {tasksByStatus[status].length === 0 && (
-                    <div className="flex items-center justify-center h-32 text-foreground/40">
-                      <p className="text-sm">No tasks</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>Cancel</Button>
+                  <Button onClick={handleCreateTask}>Add Task</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
         </div>
       </div>
 
-    {/* Task Details Modal */}
-    <Dialog open={!!selectedTask} onOpenChange={() => setSelectedTask(null)}>
-        <DialogContent className="max-w-lg">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {statusOrder.map((status) => (
+          <div key={status} className="flex flex-col gap-4">
+            <div className="flex items-center justify-between px-2">
+              <h3 className="font-bold uppercase tracking-wider text-xs text-muted-foreground flex items-center gap-2">
+                <div className={`w-2 h-2 rounded-full ${statusColors[status as keyof typeof statusColors].split(' ')[0]}`} />
+                {status.replace('-', ' ')}
+              </h3>
+              <Badge variant="secondary" className="bg-muted text-muted-foreground font-normal">
+                {tasksByStatus[status].length}
+              </Badge>
+            </div>
+
+            <div className="flex flex-col gap-3 min-h-[500px] p-3 rounded-xl bg-muted/30 border border-primary/5">
+              {tasksByStatus[status].map((task) => (
+                <Card
+                  key={task.id}
+                  className="group relative cursor-pointer border-primary/10 bg-card/50 hover:border-primary/30 hover:shadow-lg transition-all"
+                  onClick={() => setSelectedTask(task.id)}
+                >
+                  <CardHeader className="p-4 pb-2">
+                    <div className="flex justify-between items-start">
+                      <p className="text-sm font-bold line-clamp-2 pr-6 leading-snug">{task.name}</p>
+                      {canDeleteTask && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 absolute top-3 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <MoreVertical className="w-3 h-3" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                              className="text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteTask(task.id);
+                              }}
+                            >
+                              <Trash2 className="w-3 h-3 mr-2" />
+                              Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4 pt-0 space-y-3">
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1">
+                      {task.description || 'No description provided.'}
+                    </p>
+                    <div className="flex items-center justify-between pt-2">
+                      <div className="flex -space-x-2">
+                        <div className="h-6 w-6 rounded-full border-2 border-background bg-primary/10 flex items-center justify-center">
+                          <User className="w-3 h-3 text-primary" />
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <Clock className="w-3 h-3" />
+                        {new Date(task.updated_at).toLocaleDateString()}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Dialog open={!!selectedTask} onOpenChange={() => setSelectedTask(null)}>
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>Task Details</DialogTitle>
-            <DialogDescription>{selectedTaskData?.name}</DialogDescription>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="w-5 h-5 text-primary" />
+              Task Details
+            </DialogTitle>
+            <DialogDescription>View and update task progress.</DialogDescription>
           </DialogHeader>
+
           {selectedTaskData && (
-            <div className="space-y-4">
-              <div>
-                <label className="text-sm font-medium text-foreground">Task Name</label>
-                <p className="text-foreground mt-1">{selectedTaskData.name}</p>
+            <div className="space-y-6 py-4">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground uppercase font-bold">Event</Label>
+                <p className="text-sm font-medium">{events.find(e => e.id === selectedTaskData.event_id)?.name}</p>
               </div>
-              <div>
-                <label className="text-sm font-medium text-foreground">Current Status</label>
-                <p className="text-foreground mt-1 capitalize">{selectedTaskData.status.replace('-', ' ')}</p>
-              </div>
-              {selectedTaskData.remarks && (
-                <div>
-                  <label className="text-sm font-medium text-foreground">Remarks</label>
-                  <p className="text-foreground/70 mt-1 text-sm">{selectedTaskData.remarks}</p>
+
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground uppercase font-bold">Status History</Label>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {statusOrder.map(s => (
+                    <Button
+                      key={s}
+                      size="sm"
+                      variant={selectedTaskData.status === s ? 'default' : 'outline'}
+                      className={`capitalize text-xs h-7 ${selectedTaskData.status === s ? '' : 'hover:bg-primary/5'}`}
+                      disabled={!canUpdateTask}
+                      onClick={() => handleStatusChange(s)}
+                    >
+                      {s.replace('-', ' ')}
+                    </Button>
+                  ))}
                 </div>
-              )}
-              <div>
-                <label className="text-sm font-medium text-foreground">Add Remarks</label>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs text-muted-foreground uppercase font-bold">Process Remarks</Label>
                 <Textarea
+                  placeholder="Notes about this task update..."
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  placeholder="Add notes for this update..."
-                  className="mt-2 min-h-20"
+                  className="min-h-[100px] border-primary/10 bg-muted/20"
                 />
-              </div>
-              <div className="space-y-2 border-t border-border pt-4">
-                <label className="text-sm font-medium text-foreground">Change Status</label>
-                <div className="flex flex-wrap gap-2">
-                  {statusOrder
-                    .filter((s) => s !== selectedTaskData.status)
-                    .map((status) => (
-                      <Button
-                        key={status}
-                        size="sm"
-                        onClick={() => handleStatusChange(status)}
-                        variant="outline"
-                        className="capitalize"
-                      >
-                        {status.replace('-', ' ')}
-                      </Button>
-                    ))}
-                </div>
-              </div>
-              
-              <div className="flex gap-2 pt-4 border-t border-border">
-                <Button 
-                  onClick={handleSave} 
-                  disabled={isSaving || !remarks.trim()}
-                  className="flex-1"
-                >
-                  {isSaving ? (
-                    <>
-                      <div className="w-4 h-4 mr-2 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 mr-2" />
-                      Save
-                    </>
-                  )}
-                </Button>
-                <Button onClick={() => setSelectedTask(null)} variant="ghost" className="flex-1">
-                  Close
-                </Button>
               </div>
             </div>
           )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectedTask(null)}>Close</Button>
+            {canUpdateTask && (
+              <Button
+                onClick={async () => {
+                  if (selectedTaskData && remarks.trim()) {
+                    await updateTask(selectedTaskData.id, { remarks });
+                    setRemarks('');
+                    setSelectedTask(null);
+                    refetchData();
+                  }
+                }}
+              >
+                Save Transitions
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }

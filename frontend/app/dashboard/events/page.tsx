@@ -1,128 +1,218 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useState } from 'react';
 import { useData } from '@/lib/contexts/DataContext';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAuth } from '@/lib/auth/authContext';
+import {
+  Archive,
+  Plus,
+  MoreHorizontal,
+  Trash2,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Users,
+  AlertCircle
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, Users } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 export default function EventsPage() {
-  const data = useData();
-  const events = data?.events || [];
-  const tasks = data?.tasks || [];
-  const users = data?.users || [];
+  const { events, tasks, workflows, loading, createEvent, deleteEvent, refetchData } = useData();
+  const { user } = useAuth();
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    workflow_id: '',
+    status: 'planning'
+  });
 
-  // Calculate event stats
-  const eventStats = useMemo(() => {
-    return events.map((event) => {
-      const eventTasks = tasks.filter((t) => t.event_id === event.id);
-      return {
-        event,
-        totalTasks: eventTasks.length,
-        completedTasks: eventTasks.filter((t) => t.status === 'completed').length,
-        inProgressTasks: eventTasks.filter((t) => t.status === 'in-progress').length,
-        assignedUsers: new Set(eventTasks.map((t) => t.assigned_user_id)).size,
-      };
-    });
-  }, [events, tasks]);
+  const canCreateEvent = user?.permissions?.some((p: any) => p.resource === 'event' && p.action === 'create') || user?.role_access_level === 'global';
+  const canDeleteEvent = user?.permissions?.some((p: any) => p.resource === 'event' && p.action === 'delete') || user?.role_access_level === 'global';
+
+  const handleCreateEvent = async () => {
+    const success = await createEvent(formData as any);
+    if (success) {
+      setIsCreateDialogOpen(false);
+      setFormData({ name: '', description: '', workflow_id: '', status: 'planning' });
+      refetchData();
+    }
+  };
+
+  const handleDeleteEvent = async (id: string) => {
+    if (confirm('Are you sure you want to delete this event? All associated tasks will be removed.')) {
+      await deleteEvent(id);
+      refetchData();
+    }
+  };
+
+  if (loading) return <div className="p-8">Loading events...</div>;
 
   return (
-    <div className="flex-1 overflow-auto bg-background">
-      <div className="p-8 space-y-8 max-w-7xl mx-auto">
-        {/* Header */}
+    <div className="p-8 space-y-8 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Events</h1>
-          <p className="text-foreground/60 mt-2">Manage and monitor all events</p>
+          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-blue-600 bg-clip-text text-transparent">Events</h1>
+          <p className="text-muted-foreground mt-2">Oversee and manage your active and planned events.</p>
         </div>
 
-        {/* Events Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {eventStats.map(({ event, totalTasks, completedTasks, inProgressTasks, assignedUsers }) => (
-            <Card key={event.id} className="hover:shadow-lg transition cursor-pointer">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="space-y-2 flex-1">
-                    <CardTitle className="text-lg">{event.name}</CardTitle>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        className={`text-xs capitalize ${
-                          event.status === 'planning'
-                            ? 'bg-yellow-500/20 text-yellow-700 dark:text-yellow-400'
-                            : event.status === 'in-progress'
-                            ? 'bg-blue-500/20 text-blue-700 dark:text-blue-400'
-                            : 'bg-red-500/20 text-red-700 dark:text-red-400'
-                        }`}
-                      >
-                        {event.status}
-                      </Badge>
+        {canCreateEvent && (
+          <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary hover:bg-primary/90 gap-2">
+                <Plus className="w-4 h-4" />
+                New Event
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Create New Event</DialogTitle>
+                <DialogDescription>
+                  Start a new event by selecting a workflow template.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="name">Event Name</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="e.g. Annual Gala 2024"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="workflow">Workflow Template</Label>
+                  <Select
+                    value={formData.workflow_id}
+                    onValueChange={(val) => setFormData({ ...formData, workflow_id: val })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select template" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workflows.map(w => (
+                        <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="desc">Description</Label>
+                  <Input
+                    id="desc"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>Cancel</Button>
+                <Button onClick={handleCreateEvent}>Initialize Event</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {events.map((event) => {
+          const eventTasks = tasks.filter(t => t.event_id === event.id);
+          const completedTasks = eventTasks.filter(t => t.status === 'completed').length;
+          const progress = eventTasks.length > 0 ? (completedTasks / eventTasks.length) * 100 : 0;
+
+          return (
+            <Card key={event.id} className="group border-primary/10 bg-card/50 backdrop-blur-sm hover:border-primary/30 transition-all">
+              <CardHeader className="pb-3">
+                <div className="flex justify-between items-start">
+                  <div className="p-2 rounded-lg bg-primary/10 text-primary">
+                    <Archive className="w-5 h-5" />
+                  </div>
+                  <div className="flex gap-2">
+                    <Badge variant="outline" className="capitalize bg-background/50 border-primary/10">
+                      {event.status}
+                    </Badge>
+                    {canDeleteEvent && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            className="text-destructive focus:bg-destructive/10"
+                            onClick={() => handleDeleteEvent(event.id)}
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete Event
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
+                  </div>
+                </div>
+                <CardTitle className="mt-4 text-xl font-bold">{event.name}</CardTitle>
+                <CardDescription className="line-clamp-2">{event.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="pb-4">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-green-500" />
+                      Tasks Progress
+                    </span>
+                    <span className="font-semibold">{completedTasks}/{eventTasks.length}</span>
+                  </div>
+                  <div className="h-2 w-full bg-primary/10 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-primary transition-all duration-500"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      Started {new Date(event.created_at).toLocaleDateString()}
                     </div>
                   </div>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Task Stats */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1 p-3 bg-muted/50 rounded-lg">
-                    <p className="text-xs text-foreground/60">Total Tasks</p>
-                    <p className="text-xl font-semibold text-foreground">{totalTasks}</p>
-                  </div>
-                  <div className="space-y-1 p-3 bg-muted/50 rounded-lg">
-                    <p className="text-xs text-foreground/60">Completed</p>
-                    <p className="text-xl font-semibold text-green-600 dark:text-green-400">{completedTasks}</p>
-                  </div>
-                  <div className="space-y-1 p-3 bg-muted/50 rounded-lg">
-                    <p className="text-xs text-foreground/60">In Progress</p>
-                    <p className="text-xl font-semibold text-blue-600 dark:text-blue-400">{inProgressTasks}</p>
-                  </div>
-                  <div className="space-y-1 p-3 bg-muted/50 rounded-lg">
-                    <p className="text-xs text-foreground/60">Team Size</p>
-                    <p className="text-xl font-semibold text-foreground">{assignedUsers}</p>
-                  </div>
-                </div>
-
-                {/* Event Info */}
-                <div className="space-y-3 pt-4 border-t border-border">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Calendar className="w-4 h-4 text-foreground/60" />
-                    <span className="text-foreground/80">
-                      Created: {new Date(event.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <Users className="w-4 h-4 text-foreground/60" />
-                    <span className="text-foreground/80">
-                      Created by: {users.find((u) => u.id === event.created_by)?.name || 'Unknown'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="pt-4 space-y-2">
-                  <div className="flex justify-between text-xs text-foreground/60">
-                    <span>Completion</span>
-                    <span>{totalTasks === 0 ? '0' : Math.round((completedTasks / totalTasks) * 100)}%</span>
-                  </div>
-                  <div className="w-full bg-muted rounded-full h-2">
-                    <div
-                      className="bg-primary rounded-full h-2 transition-all duration-300"
-                      style={{ width: `${totalTasks === 0 ? 0 : (completedTasks / totalTasks) * 100}%` }}
-                    />
-                  </div>
-                </div>
               </CardContent>
+              <CardFooter className="pt-0">
+                <Button variant="ghost" className="w-full justify-between group/btn text-primary hover:bg-primary/5">
+                  Manage Workflow
+                  <Plus className="w-4 h-4 opacity-0 group-hover/btn:opacity-100 transition-opacity" />
+                </Button>
+              </CardFooter>
             </Card>
-          ))}
-        </div>
-
-        {/* Empty State */}
-        {eventStats.length === 0 && (
-          <Card>
-            <CardContent className="flex flex-col items-center justify-center py-16">
-              <Calendar className="w-12 h-12 text-foreground/40 mb-4" />
-              <p className="text-foreground/60 text-center">No events found. Create one to get started.</p>
-            </CardContent>
-          </Card>
-        )}
+          );
+        })}
       </div>
     </div>
   );

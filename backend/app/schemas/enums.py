@@ -9,6 +9,8 @@ class ResourceType(str, Enum):
     TASK = "task"
     WORKFLOW = "workflow"
     ROLE = "role"
+    PERMISSION = "permission"
+    USER = "user"
     EVENT = "event"
     AUDIT = "audit"
     NOTIFICATION = "notification"

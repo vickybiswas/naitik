@@ -14,7 +14,9 @@ class CRUDUser(CRUDBase[User, UserCreate, UserCreate]):
         return result.scalars().first()
     
     async def get_with_roles(self, db: AsyncSession, id: Any) -> Optional[User]:
-        query = select(User).options(selectinload(User.roles).selectinload(UserRole.role)).where(User.id == id)
+        query = select(User).options(
+            selectinload(User.roles).selectinload(UserRole.role).selectinload(Role.permissions)
+        ).where(User.id == id)
         result = await db.execute(query)
         return result.scalars().first()
     

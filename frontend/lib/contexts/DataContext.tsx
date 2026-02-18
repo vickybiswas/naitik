@@ -12,11 +12,22 @@ interface DataContextType {
   workflows: Types.Workflow[];
   audit: Types.Audit[];
   notifications: Types.Notification[];
+  permissions: Types.Permission[];
   loading: boolean;
   isLiveMode: boolean;
   setLiveMode: (live: boolean) => void;
   updateTask: (id: string, updates: Partial<Types.Task>) => Promise<Types.Task | null>;
+  createTask: (data: any) => Promise<Types.Task | null>;
+  deleteTask: (id: string) => Promise<boolean>;
   createEvent: (data: Omit<Types.Event, 'id' | 'created_at' | 'updated_at'>) => Promise<Types.Event | null>;
+  updateEvent: (id: string, updates: Partial<Types.Event>) => Promise<Types.Event | null>;
+  deleteEvent: (id: string) => Promise<boolean>;
+  createUser: (data: Omit<Types.User, 'id' | 'created_at'>) => Promise<Types.User | null>;
+  updateUser: (id: string, updates: Partial<Types.User>) => Promise<Types.User | null>;
+  deleteUser: (id: string) => Promise<boolean>;
+  createRole: (data: Omit<Types.Role, 'id'>) => Promise<Types.Role | null>;
+  updateRole: (id: string, updates: Partial<Types.Role>) => Promise<Types.Role | null>;
+  deleteRole: (id: string) => Promise<boolean>;
   addAuditEntry: (entry: Omit<Types.Audit, 'id' | 'timestamp'>) => void;
   refetchData: () => Promise<void>;
 }
@@ -31,6 +42,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [workflows, setWorkflows] = useState<Types.Workflow[]>([]);
   const [audit, setAudit] = useState<Types.Audit[]>([]);
   const [notifications, setNotifications] = useState<Types.Notification[]>([]);
+  const [permissions, setPermissions] = useState<Types.Permission[]>([]);
   const [loading, setLoading] = useState(true);
   const dataService = getDataService();
   const [isLiveMode, setIsLiveMode] = useState(false);
@@ -42,7 +54,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const refetchData = async () => {
     setLoading(true);
     try {
-      const [usersData, rolesData, eventsData, tasksData, workflowsData, auditData, notificationsData] =
+      const [usersData, rolesData, eventsData, tasksData, workflowsData, auditData, notificationsData, permissionsData] =
         await Promise.all([
           dataService.getUsers(),
           dataService.getRoles(),
@@ -51,15 +63,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
           dataService.getWorkflows(),
           dataService.getAudit(),
           dataService.getNotifications(),
+          dataService.getPermissions(),
         ]);
 
-      setUsers(usersData);
-      setRoles(rolesData);
-      setEvents(eventsData);
-      setTasks(tasksData);
-      setWorkflows(workflowsData);
-      setAudit(auditData);
-      setNotifications(notificationsData);
+      setUsers(usersData || []);
+      setRoles(rolesData || []);
+      setEvents(eventsData || []);
+      setTasks(tasksData || []);
+      setWorkflows(workflowsData || []);
+      setAudit(auditData || []);
+      setNotifications(notificationsData || []);
+      setPermissions(permissionsData || []);
     } catch (error) {
       console.error('Failed to fetch data:', error);
     } finally {
@@ -80,7 +94,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const handleUpdateTask = async (id: string, updates: Partial<Types.Task>) => {
     const result = await dataService.updateTask(id, updates);
     if (result) {
-      setTasks(tasks.map(t => t.id === id ? result : t));
+      setTasks(tasks.map((t: Types.Task) => t.id === id ? result : t));
+    }
+    return result;
+  };
+
+  const handleCreateTask = async (data: any) => {
+    const result = await dataService.createTask(data);
+    if (result) {
+      setTasks([...tasks, result]);
+    }
+    return result;
+  };
+
+  const handleDeleteTask = async (id: string) => {
+    const result = await dataService.deleteTask(id);
+    if (result) {
+      setTasks(tasks.filter((t: Types.Task) => t.id !== id));
     }
     return result;
   };
@@ -93,6 +123,70 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return result;
   };
 
+  const handleUpdateEvent = async (id: string, updates: Partial<Types.Event>) => {
+    const result = await dataService.updateEvent(id, updates);
+    if (result) {
+      setEvents(events.map((e: Types.Event) => e.id === id ? result : e));
+    }
+    return result;
+  };
+
+  const handleDeleteEvent = async (id: string) => {
+    const result = await dataService.deleteEvent(id);
+    if (result) {
+      setEvents(events.filter((e: Types.Event) => e.id !== id));
+    }
+    return result;
+  };
+
+  const handleCreateUser = async (data: any) => {
+    const result = await dataService.createUser(data);
+    if (result) {
+      setUsers([...users, result]);
+    }
+    return result;
+  };
+
+  const handleUpdateUser = async (id: string, updates: Partial<Types.User>) => {
+    const result = await dataService.updateUser(id, updates);
+    if (result) {
+      setUsers(users.map((u: Types.User) => u.id === id ? result : u));
+    }
+    return result;
+  };
+
+  const handleDeleteUser = async (id: string) => {
+    const result = await dataService.deleteUser(id);
+    if (result) {
+      setUsers(users.filter((u: Types.User) => u.id !== id));
+    }
+    return result;
+  };
+
+  const handleCreateRole = async (data: Omit<Types.Role, 'id'>) => {
+    const result = await dataService.createRole(data);
+    if (result) {
+      setRoles([...roles, result]);
+    }
+    return result;
+  };
+
+  const handleUpdateRole = async (id: string, updates: Partial<Types.Role>) => {
+    const result = await dataService.updateRole(id, updates);
+    if (result) {
+      setRoles(roles.map((r: Types.Role) => r.id === id ? result : r));
+    }
+    return result;
+  };
+
+  const handleDeleteRole = async (id: string) => {
+    const result = await dataService.deleteRole(id);
+    if (result) {
+      setRoles(roles.filter((r: Types.Role) => r.id !== id));
+    }
+    return result;
+  };
+
   const handleAddAuditEntry = (entry: Omit<Types.Audit, 'id' | 'timestamp'>) => {
     const newAuditEntry: Types.Audit = {
       ...entry,
@@ -100,7 +194,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       timestamp: new Date().toISOString(),
     };
     setAudit([...audit, newAuditEntry]);
-    console.log('[v0] Audit entry added:', newAuditEntry);
   };
 
   return (
@@ -117,7 +210,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         isLiveMode,
         setLiveMode: handleSetLiveMode,
         updateTask: handleUpdateTask,
+        createTask: handleCreateTask,
+        deleteTask: handleDeleteTask,
         createEvent: handleCreateEvent,
+        updateEvent: handleUpdateEvent,
+        deleteEvent: handleDeleteEvent,
+        createUser: handleCreateUser,
+        updateUser: handleUpdateUser,
+        deleteUser: handleDeleteUser,
+        createRole: handleCreateRole,
+        updateRole: handleUpdateRole,
+        deleteRole: handleDeleteRole,
         addAuditEntry: handleAddAuditEntry,
         refetchData,
       }}

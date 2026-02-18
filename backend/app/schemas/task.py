@@ -5,6 +5,7 @@ from .enums import TaskStatus, TaskPriority
 
 class TaskBase(BaseModel):
     name: str
+    event_id: UUID
     description: str | None = None
     status: TaskStatus = TaskStatus.PENDING
     assigned_user_id: UUID | None = None
@@ -22,7 +23,7 @@ class TaskUpdate(BaseModel):
 
 class Task(TaskBase):
     id: UUID
-    event_id: UUID
+    dependencies: list[UUID] = [] # List of task IDs
     dependencies: list[UUID] = [] # List of task IDs
     created_at: datetime
     updated_at: datetime

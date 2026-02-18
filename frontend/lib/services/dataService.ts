@@ -372,6 +372,13 @@ export class DataService {
     return this.mockData?.notifications || [];
   }
 
+  async getPermissions(): Promise<Types.Permission[]> {
+    if (this.isLiveMode) {
+      return this.fetchFromAPI('/permissions');
+    }
+    return this.mockData?.permissions || [];
+  }
+
   async getAudit(): Promise<Types.Audit[]> {
     if (this.isLiveMode) {
       return this.fetchFromAPI('/audit');
@@ -401,27 +408,161 @@ export class DataService {
     return task;
   }
 
+  async createTask(data: Omit<Types.Task, 'id' | 'created_at' | 'updated_at'>): Promise<Types.Task | null> {
+    if (this.isLiveMode) {
+      return this.postToAPI('/tasks', data);
+    }
+
+    const task: Types.Task = {
+      ...data,
+      id: `task-${Date.now()}`,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as Types.Task;
+
+    if (!this.mockData) return null;
+    this.mockData.tasks.push(task);
+    return task;
+  }
+
+  async deleteTask(id: string): Promise<boolean> {
+    if (this.isLiveMode) {
+      await this.deleteFromAPI(`/tasks/${id}`);
+      return true;
+    }
+
+    if (!this.mockData) return false;
+    this.mockData.tasks = this.mockData.tasks.filter(t => t.id !== id);
+    return true;
+  }
+
   async createEvent(data: Omit<Types.Event, 'id' | 'created_at' | 'updated_at'>): Promise<Types.Event | null> {
-    const validated = Schemas.EventSchema.partial().safeParse(data);
+    const validated = Schemas.EventSchema.safeParse(data);
     if (!validated.success) {
       console.error('Validation error:', validated.error);
       return null;
     }
 
+    if (this.isLiveMode) {
+      return this.postToAPI('/events', data);
+    }
+
     const event: Types.Event = {
-      ...validated.data,
+      ...data,
       id: `event-${Date.now()}`,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     } as Types.Event;
 
-    if (this.isLiveMode) {
-      return this.postToAPI('/events', event);
-    }
-
     if (!this.mockData) return null;
     this.mockData.events.push(event);
     return event;
+  }
+
+  async updateEvent(id: string, updates: Partial<Types.Event>): Promise<Types.Event | null> {
+    const validated = Schemas.EventSchema.partial().safeParse(updates);
+    if (!validated.success) {
+      console.error('Validation error:', validated.error);
+      return null;
+    }
+
+    if (this.isLiveMode) {
+      return this.patchToAPI(`/events/${id}`, updates);
+    }
+
+    if (!this.mockData) return null;
+    const event = this.mockData.events.find(e => e.id === id);
+    if (!event) return null;
+    Object.assign(event, validated.data);
+    return event;
+  }
+
+  async deleteEvent(id: string): Promise<boolean> {
+    if (this.isLiveMode) {
+      await this.deleteFromAPI(`/events/${id}`);
+      return true;
+    }
+
+    if (!this.mockData) return false;
+    this.mockData.events = this.mockData.events.filter(e => e.id !== id);
+    return true;
+  }
+
+  async createUser(data: Omit<Types.User, 'id' | 'created_at'>): Promise<Types.User | null> {
+    if (this.isLiveMode) {
+      return this.postToAPI('/users', data);
+    }
+
+    const user: Types.User = {
+      ...data,
+      id: `user-${Date.now()}`,
+      created_at: new Date().toISOString(),
+    } as Types.User;
+
+    if (!this.mockData) return null;
+    this.mockData.users.push(user);
+    return user;
+  }
+
+  async updateUser(id: string, updates: Partial<Types.User>): Promise<Types.User | null> {
+    if (this.isLiveMode) {
+      return this.patchToAPI(`/users/${id}`, updates);
+    }
+
+    if (!this.mockData) return null;
+    const user = this.mockData.users.find(u => u.id === id);
+    if (!user) return null;
+    Object.assign(user, updates);
+    return user;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    if (this.isLiveMode) {
+      await this.deleteFromAPI(`/users/${id}`);
+      return true;
+    }
+
+    if (!this.mockData) return false;
+    this.mockData.users = this.mockData.users.filter(u => u.id !== id);
+    return true;
+  }
+
+  async createRole(data: Omit<Types.Role, 'id'>): Promise<Types.Role | null> {
+    if (this.isLiveMode) {
+      return this.postToAPI('/roles', data);
+    }
+
+    const role: Types.Role = {
+      ...data,
+      id: `role-${Date.now()}`,
+    } as Types.Role;
+
+    if (!this.mockData) return null;
+    this.mockData.roles.push(role);
+    return role;
+  }
+
+  async updateRole(id: string, updates: Partial<Types.Role>): Promise<Types.Role | null> {
+    if (this.isLiveMode) {
+      return this.patchToAPI(`/roles/${id}`, updates);
+    }
+
+    if (!this.mockData) return null;
+    const role = this.mockData.roles.find(r => r.id === id);
+    if (!role) return null;
+    Object.assign(role, updates);
+    return role;
+  }
+
+  async deleteRole(id: string): Promise<boolean> {
+    if (this.isLiveMode) {
+      await this.deleteFromAPI(`/roles/${id}`);
+      return true;
+    }
+
+    if (!this.mockData) return false;
+    this.mockData.roles = this.mockData.roles.filter(r => r.id !== id);
+    return true;
   }
 
   // API helpers (prepared for real backend)
@@ -481,6 +622,24 @@ export class DataService {
       body: JSON.stringify(data),
     });
     return response.json();
+  }
+
+  private async deleteFromAPI(endpoint: string): Promise<any> {
+    const baseUrl = this.getApiBaseUrl();
+    const headers: Record<string, string> = {
+      'ngrok-skip-browser-warning': 'true',
+    };
+    const token = this.getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${baseUrl}${endpoint}`, {
+      method: 'DELETE',
+      headers,
+    });
+    if (!response.ok && response.status !== 204) throw new Error(`API error: ${response.status}`);
+    return response.status === 204 ? null : response.json();
   }
 
   private getApiBaseUrl(): string {

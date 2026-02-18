@@ -16,10 +16,8 @@ class User(UserBase):
 
     model_config = ConfigDict(from_attributes=True)
 
-class UserUpdate(UserBase):
-    id: UUID = Field(default_factory=uuid4)
-    first_name: str | None = None
-    last_name: str | None = None
-    email_verified: bool = Field(default=False)
+class UserUpdate(BaseModel):
+    email: EmailStr | None = None
+    name: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
