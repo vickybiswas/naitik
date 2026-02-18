@@ -10,13 +10,13 @@ from app.schemas.enums import TaskStatus, TaskPriority
 class TaskDependency(Base):
     __tablename__ = "task_dependencies"
 
-    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
-    depends_on_task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
+    task_id: Mapped[UUID] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
+    depends_on_task_id: Mapped[UUID] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
 
 class Task(Base):
     __tablename__ = "tasks"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True) # e.g. 'task-001'
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id"), nullable=False)
     workflow_node_id: Mapped[UUID] = mapped_column(ForeignKey("workflow_nodes.id"), nullable=False)
     name: Mapped[str] = mapped_column(String, nullable=False)
@@ -24,7 +24,7 @@ class Task(Base):
     status: Mapped[TaskStatus] = mapped_column(String, default=TaskStatus.PENDING, nullable=False)
     # assigned_user_id can be null if not yet assigned
     assigned_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), nullable=False)
+    role_id: Mapped[UUID] = mapped_column(ForeignKey("roles.id"), nullable=False)
     priority: Mapped[TaskPriority] = mapped_column(String, default=TaskPriority.MEDIUM, nullable=False)
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True) # Latest remark
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
@@ -51,7 +51,7 @@ class TaskRemark(Base):
     __tablename__ = "task_remarks"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), nullable=False)
+    task_id: Mapped[UUID] = mapped_column(ForeignKey("tasks.id"), nullable=False)
     actor_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     remark: Mapped[str] = mapped_column(Text, nullable=False)
     action: Mapped[str] = mapped_column(String, nullable=False) # e.g. 'status_change', 'comment'

@@ -21,23 +21,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Initialize from localStorage
   useEffect(() => {
-    const savedUserId = localStorage.getItem('naitik_user_id');
-    const savedUser = localStorage.getItem('naitik_user_data');
-    const savedToken = localStorage.getItem('naitik_auth_token');
+    const initAuth = async () => {
+      const savedUserId = localStorage.getItem('naitik_user_id');
+      const savedUser = localStorage.getItem('naitik_user_data');
+      const savedToken = localStorage.getItem('naitik_auth_token');
 
-    if (savedToken && savedUserId && savedUser) {
-      try {
-        const userData = JSON.parse(savedUser);
-        setUser(userData);
-      } catch (e) {
-        console.error('Failed to load user from localStorage', e);
+      if (savedToken && savedUserId && savedUser) {
+        try {
+          const userData = JSON.parse(savedUser);
+          setUser(userData);
+
+          // Refetch to ensure data is fresh
+          const dataService = getDataService();
+          if (dataService.getMode()) {
+            try {
+              const allUsers = await dataService.getUsers();
+              const freshUser = allUsers.find(u => u.id === savedUserId);
+              if (freshUser) {
+                setUser(freshUser);
+                localStorage.setItem('naitik_user_data', JSON.stringify(freshUser));
+              }
+            } catch (e) {
+              console.error('Failed to refresh user profile', e);
+            }
+          }
+        } catch (e) {
+          console.error('Failed to load user from localStorage', e);
+        }
+      } else if (!savedToken) {
+        handleLogout();
       }
-    } else {
-      // Clear inconsistent state
-      handleLogout();
-    }
+      setIsLoading(false);
+    };
 
-    setIsLoading(false);
+    initAuth();
   }, []);
 
   const handleLogin = async (credentials: LoginRequest) => {

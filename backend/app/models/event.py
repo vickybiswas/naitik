@@ -13,7 +13,7 @@ class Event(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[EventStatus] = mapped_column(String, default=EventStatus.PLANNING, nullable=False)
-    workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id"), nullable=False)
+    workflow_id: Mapped[UUID] = mapped_column(ForeignKey("workflows.id"), nullable=False)
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
@@ -29,7 +29,7 @@ class EventMembership(Base):
 
     event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id"), primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
-    role_id: Mapped[str | None] = mapped_column(ForeignKey("roles.id"), nullable=True)
+    role_id: Mapped[UUID | None] = mapped_column(ForeignKey("roles.id"), nullable=True)
 
     # Relationships
     event = relationship("Event", back_populates="event_memberships")

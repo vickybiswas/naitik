@@ -3,6 +3,7 @@ Security utilities for JWT validation and authentication using Supabase.
 """
 from datetime import datetime, timezone
 from typing import Optional
+from uuid import UUID
 from jose import jwt, JWTError, jwk
 from fastapi import HTTPException, status
 from app.core.config import get_settings
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 class TokenPayload:
     """Validated JWT payload."""
-    def __init__(self, sub: str, email: Optional[str] = None, exp: Optional[int] = None):
+    def __init__(self, sub: UUID, email: Optional[str] = None, exp: Optional[int] = None):
         self.sub = sub  # User ID (UUID string)
         self.email = email
         self.exp = exp
@@ -101,35 +102,23 @@ async def verify_supabase_token(token: str) -> TokenPayload:
                         )
                     
                     return TokenPayload(
-                        sub=user_id,
+                        sub=UUID(user_id),
                         email=payload.get("email"),
                         exp=payload.get("exp")
                     )
                 except JWTError as e:
                     logger.warning(f"Asymmetric verification failed: {str(e)}")
-                    # Don't just pass, log the error if kid matched but decode failed
+                    # If it explicitly had a kid but failed, it's likely meant to be asymmetric
                     raise HTTPException(
                         status_code=status.HTTP_401_UNAUTHORIZED,
                         detail=f"Asymmetric verification failed for kid {kid}: {str(e)}"
                     )
             else:
-                logger.info(f"No matching key found in JWKS for kid: {kid}")
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail=f"No matching key found in JWKS for kid: {kid}"
-                )
+                logger.info(f"No matching key found in JWKS for kid: {kid}. Proceeding to symmetric fallback.")
         elif isinstance(jwks, dict) and "error" in jwks:
              logger.error(f"JWKS fetch error: {jwks['error']}")
-             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"JWKS fetch failed: {jwks['error']}"
-            )
         else:
              logger.error(f"Unexpected JWKS result: {jwks}")
-             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid JWKS response structure"
-            )
         
         # Fall back to symmetric verification using JWT secret
         if settings.SUPABASE_JWT_SECRET and not settings.SUPABASE_JWT_SECRET.startswith("your-"):
@@ -150,7 +139,7 @@ async def verify_supabase_token(token: str) -> TokenPayload:
                     )
                 
                 return TokenPayload(
-                    sub=user_id,
+                    sub=UUID(user_id),
                     email=payload.get("email"),
                     exp=payload.get("exp")
                 )

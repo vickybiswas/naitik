@@ -81,13 +81,6 @@ def custom_openapi():
 app.openapi = custom_openapi
 
 
-# Request logging middleware
-@app.middleware("http")
-async def log_requests(request: Request, call_next):
-    auth_header = request.headers.get("Authorization")
-    logger.info(f"Incoming request: {request.method} {request.url.path} - Auth: {auth_header[:30] if auth_header else 'None'}")
-    response = await call_next(request)
-    return response
 
 # Explicit handler for HTTPException to ensure internal errors are logged
 @app.exception_handler(HTTPException)

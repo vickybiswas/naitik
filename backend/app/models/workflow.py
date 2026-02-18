@@ -9,9 +9,9 @@ from app.core.database import Base
 class Workflow(Base):
     __tablename__ = "workflows"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True) # e.g. 'workflow-conf-2024'
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String, nullable=False)
-    template_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    template_id: Mapped[UUID | None] = mapped_column(ForeignKey("workflows.id"), nullable=True)
     is_template: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     dag_definition: Mapped[dict] = mapped_column(JSONB, nullable=False) # Stores full DAG for quick access
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
@@ -27,10 +27,10 @@ class WorkflowNode(Base):
     __tablename__ = "workflow_nodes"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id"), nullable=False)
+    workflow_id: Mapped[UUID] = mapped_column(ForeignKey("workflows.id"), nullable=False)
     node_key: Mapped[str] = mapped_column(String, nullable=False) # 'node-1' from JSON
     task_name: Mapped[str] = mapped_column(String, nullable=False)
-    role_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    role_id: Mapped[UUID | None] = mapped_column(ForeignKey("roles.id"), nullable=True)
     meta: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     
     # Relationships
@@ -40,7 +40,7 @@ class WorkflowEdge(Base):
     __tablename__ = "workflow_edges"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id"), nullable=False)
+    workflow_id: Mapped[UUID] = mapped_column(ForeignKey("workflows.id"), nullable=False)
     from_node_id: Mapped[UUID] = mapped_column(ForeignKey("workflow_nodes.id"), nullable=False)
     to_node_id: Mapped[UUID] = mapped_column(ForeignKey("workflow_nodes.id"), nullable=False)
 

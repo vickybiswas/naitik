@@ -1,3 +1,4 @@
+from uuid import UUID, uuid4
 from sqlalchemy import String, ForeignKey, Table, Column
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -7,8 +8,8 @@ from app.schemas.enums import AccessLevel, ResourceType, ActionType
 class RolePermission(Base):
     __tablename__ = "role_permissions"
 
-    role_id: Mapped[str] = mapped_column(String, ForeignKey("roles.id"), primary_key=True)
-    permission_id: Mapped[str] = mapped_column(String, ForeignKey("permissions.id"), primary_key=True)
+    role_id: Mapped[UUID] = mapped_column(ForeignKey("roles.id"), primary_key=True)
+    permission_id: Mapped[UUID] = mapped_column(ForeignKey("permissions.id"), primary_key=True)
 
     # Relationships
     role = relationship("Role", back_populates="role_permissions")
@@ -17,7 +18,7 @@ class RolePermission(Base):
 class Role(Base):
     __tablename__ = "roles"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True) # e.g. 'role-event-manager'
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String, nullable=False)
     access_level: Mapped[AccessLevel] = mapped_column(String, nullable=False) # 'global', 'event', 'view-only'
 
@@ -29,7 +30,7 @@ class Role(Base):
 class Permission(Base):
     __tablename__ = "permissions"
 
-    id: Mapped[str] = mapped_column(String, primary_key=True) # e.g. 'perm-create-task'
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     resource: Mapped[ResourceType] = mapped_column(String, nullable=False)
     action: Mapped[ActionType] = mapped_column(String, nullable=False)
 

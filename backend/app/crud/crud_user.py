@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, List, Optional, Union
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -17,5 +17,10 @@ class CRUDUser(CRUDBase[User, UserCreate, UserCreate]):
         query = select(User).options(selectinload(User.roles).selectinload(UserRole.role)).where(User.id == id)
         result = await db.execute(query)
         return result.scalars().first()
+    
+    async def get_multi(self, db: AsyncSession, *, skip: int = 0, limit: int = 100) -> List[User]:
+        query = select(User).options(selectinload(User.roles)).offset(skip).limit(limit)
+        result = await db.execute(query)
+        return result.scalars().all()
 
 user = CRUDUser(User)

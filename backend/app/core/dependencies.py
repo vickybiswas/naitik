@@ -131,9 +131,9 @@ async def get_optional_user_id(
     if not token:
         return None
     try:
-        # Simple decode to get sub, verification happens in get_current_user if strict
-        payload = jwt.decode(token.credentials, options={"verify_signature": False})
-        return payload.get("sub")
+        unverified = jwt.get_unverified_claims(token.credentials)
+        sub = unverified.get("sub")
+        return sub
     except:
         return None
 
@@ -149,7 +149,7 @@ class PermissionChecker:
         
         # 1. Check global admin/superadmin
         # If we had a mechanism to check global roles easily:
-        for user_role in user.user_roles:
+        for user_role in user.roles:
             if user_role.role and user_role.role.access_level == AccessLevel.GLOBAL:
                 return True
                 
@@ -168,7 +168,7 @@ async def require_admin(
     Require the user to have global admin access.
     """
     is_admin = False
-    for user_role in user.user_roles:
+    for user_role in user.roles:
         if user_role.role and user_role.role.access_level == AccessLevel.GLOBAL:
             is_admin = True
             break

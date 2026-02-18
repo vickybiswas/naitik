@@ -14,9 +14,13 @@ export function DashboardSidebar() {
   const data = useData();
   const roles = data?.roles || [];
 
-  const userRole = useMemo(() => 
-    user && roles ? roles.find(r => r.id === user.role_id) : null
-  , [user, roles]);
+  const userRole = useMemo(() => {
+    console.log('DEBUG SIDEBAR - user.role_id:', user?.role_id);
+    console.log('DEBUG SIDEBAR - roles list:', roles);
+    const found = user && roles ? roles.find(r => String(r.id) === String(user.role_id)) : null;
+    console.log('DEBUG SIDEBAR - found role:', found);
+    return found;
+  }, [user, roles]);
 
   const isAdmin = userRole?.access_level === 'global';
 

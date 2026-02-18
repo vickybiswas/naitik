@@ -7,7 +7,7 @@ class EventBase(BaseModel):
     name: str
     description: str | None = None
     status: EventStatus = EventStatus.PLANNING
-    workflow_id: str
+    workflow_id: UUID
 
 class EventCreate(EventBase):
     pass # ID and created_by handled by backend
@@ -16,7 +16,7 @@ class EventUpdate(BaseModel):
     name: str | None = None
     description: str | None = None
     status: EventStatus | None = None
-    workflow_id: str | None = None
+    workflow_id: UUID | None = None
 
 
 class Event(EventBase):

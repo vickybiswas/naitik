@@ -7,26 +7,23 @@ class TaskBase(BaseModel):
     name: str
     description: str | None = None
     status: TaskStatus = TaskStatus.PENDING
-    assigned_user_id: str | None = None # UUID as str from frontend or null
-    role_id: str
+    assigned_user_id: UUID | None = None
+    role_id: UUID
     priority: TaskPriority = TaskPriority.MEDIUM
     remarks: str | None = None
 
 class TaskCreate(TaskBase):
-    pass # Event ID handled by backend instantiation usually, but if manual creation allowed?
-    # OpenAPI for POST /tasks is not defined in the provided snippet (only GET /tasks and PUT /tasks/{id}).
-    # Actually, Tasks are instantiated by Event creation.
-    # PUT /tasks/{id} is the main mutation.
+    pass
 
 class TaskUpdate(BaseModel):
     status: TaskStatus | None = None
     remarks: str | None = None
-    assigned_user_id: str | None = None
+    assigned_user_id: UUID | None = None
 
 class Task(TaskBase):
-    id: str
-    event_id: str
-    dependencies: list[str] = [] # List of task IDs
+    id: UUID
+    event_id: UUID
+    dependencies: list[UUID] = [] # List of task IDs
     created_at: datetime
     updated_at: datetime
     

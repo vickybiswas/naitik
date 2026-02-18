@@ -11,7 +11,7 @@ class UserCreate(UserBase):
 
 class User(UserBase):
     id: UUID
-    role_id: str | None = None # Primary role derived from user_roles
+    role_id: UUID | None = None # Primary role derived from user_roles
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

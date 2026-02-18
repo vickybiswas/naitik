@@ -4,12 +4,12 @@ from pydantic import BaseModel, ConfigDict
 
 # DAG Definition Schemas
 class WorkflowNode(BaseModel):
-    id: str
+    id: UUID | str
     task_name: str
 
 class WorkflowEdge(BaseModel):
-    from_: str # 'from' is a keyword
-    to: str
+    from_: UUID | str # 'from' is a keyword
+    to: UUID | str
 
     class Config:
         populate_by_name = True
@@ -21,7 +21,7 @@ class DagDefinition(BaseModel):
 
 class WorkflowBase(BaseModel):
     name: str
-    template_id: str | None = None
+    template_id: UUID | None = None
     is_template: bool = False
     dag_definition: DagDefinition
 
@@ -29,7 +29,7 @@ class WorkflowCreate(WorkflowBase):
     pass
 
 class Workflow(WorkflowBase):
-    id: str
+    id: UUID
     created_by: UUID
     created_at: datetime
 
