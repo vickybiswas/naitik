@@ -6,7 +6,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import role as role_crud
-from app.models import RoleAccessLevel
+from app.models import AccessLevel
 
 
 class RBACService:

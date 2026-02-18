@@ -1,118 +1,62 @@
-"""
-SQLAlchemy ORM models for Task, TaskDependency, TaskRemark.
-"""
-import uuid
-from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, DateTime, ForeignKey, Text, UniqueConstraint
-from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy import Enum as SQLEnum
-import enum
+from datetime import datetime
+from uuid import UUID, uuid4
+from sqlalchemy import String, DateTime, ForeignKey, Text, Table, Column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
-
-class TaskStatus(str, enum.Enum):
-    """Task status enum matching OpenAPI spec."""
-    PENDING = "pending"
-    IN_PROGRESS = "in-progress"
-    ON_HOLD = "on-hold"
-    COMPLETED = "completed"
-    CANCELLED = "cancelled"
-
-
-class TaskPriority(str, enum.Enum):
-    """Task priority enum."""
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-
-class AuditAction(str, enum.Enum):
-    """Audit action enum."""
-    CREATED = "created"
-    STATUS_CHANGED = "status_changed"
-    ASSIGNED = "assigned"
-    COMMENT_ADDED = "comment_added"
-    DELETED = "deleted"
-
-
-class Task(Base):
-    """Task model - maps to tasks table."""
-    __tablename__ = "tasks"
-    
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    event_id = Column(UUID(as_uuid=True), ForeignKey("events.id", ondelete="CASCADE"), nullable=False)
-    workflow_node_id = Column(UUID(as_uuid=True), ForeignKey("workflow_nodes.id"), nullable=False)
-    name = Column(String, nullable=False)
-    description = Column(Text, nullable=True)
-    status = Column(
-        SQLEnum(TaskStatus, name='task_status', create_type=False),
-        nullable=False,
-        default=TaskStatus.PENDING
-    )
-    assigned_user_id = Column(UUID(as_uuid=True), nullable=True)
-    role_id = Column(UUID(as_uuid=True), nullable=True)
-    priority = Column(
-        SQLEnum(TaskPriority, name='task_priority', create_type=False),
-        nullable=False,
-        default=TaskPriority.MEDIUM
-    )
-    remarks = Column(Text, nullable=True)  # Latest remark
-    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime(timezone=True), nullable=True)
-    deleted = Column(Boolean, nullable=False, default=False)
-    deleted_at = Column(DateTime(timezone=True), nullable=True)
-    
-    # Relationships
-    event = relationship("Event", back_populates="tasks")
-    workflow_node = relationship("WorkflowNode", lazy="selectin")
-    dependencies = relationship(
-        "TaskDependency",
-        foreign_keys="TaskDependency.task_id",
-        back_populates="task",
-        lazy="selectin",
-        cascade="all, delete-orphan"
-    )
-    dependents = relationship(
-        "TaskDependency",
-        foreign_keys="TaskDependency.depends_on_task_id",
-        back_populates="depends_on_task",
-        lazy="selectin"
-    )
-    task_remarks = relationship("TaskRemark", back_populates="task", lazy="selectin", cascade="all, delete-orphan")
-
+from app.schemas.enums import TaskStatus, TaskPriority
 
 class TaskDependency(Base):
-    """Task dependency model - maps to task_dependencies table."""
     __tablename__ = "task_dependencies"
-    
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    task_id = Column(UUID(as_uuid=True), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
-    depends_on_task_id = Column(UUID(as_uuid=True), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    
-    __table_args__ = (UniqueConstraint("task_id", "depends_on_task_id"),)
-    
-    # Relationships
-    task = relationship("Task", foreign_keys=[task_id], back_populates="dependencies")
-    depends_on_task = relationship("Task", foreign_keys=[depends_on_task_id], back_populates="dependents")
 
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
+    depends_on_task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True) # e.g. 'task-001'
+    event_id: Mapped[UUID] = mapped_column(ForeignKey("events.id"), nullable=False)
+    workflow_node_id: Mapped[UUID] = mapped_column(ForeignKey("workflow_nodes.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[TaskStatus] = mapped_column(String, default=TaskStatus.PENDING, nullable=False)
+    # assigned_user_id can be null if not yet assigned
+    assigned_user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    role_id: Mapped[str] = mapped_column(ForeignKey("roles.id"), nullable=False)
+    priority: Mapped[TaskPriority] = mapped_column(String, default=TaskPriority.MEDIUM, nullable=False)
+    remarks: Mapped[str | None] = mapped_column(Text, nullable=True) # Latest remark
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    # Relationships
+    event = relationship("Event", back_populates="tasks")
+    assigned_user = relationship("User", back_populates="tasks_assigned")
+    workflow_node = relationship("WorkflowNode")
+
+    # Self-referential Many-to-Many for dependencies
+    # tasks that this task depends on (prerequisites)
+    dependencies = relationship(
+        "Task",
+        secondary="task_dependencies",
+        primaryjoin="Task.id==TaskDependency.task_id",
+        secondaryjoin="Task.id==TaskDependency.depends_on_task_id",
+        backref="dependent_tasks",
+    )
+    
+    historical_remarks = relationship("TaskRemark", back_populates="task", cascade="all, delete-orphan")
 
 class TaskRemark(Base):
-    """Task remark model - maps to task_remarks table."""
     __tablename__ = "task_remarks"
-    
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    task_id = Column(UUID(as_uuid=True), ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False)
-    actor_user_id = Column(UUID(as_uuid=True), nullable=False)
-    remark = Column(Text, nullable=False)
-    action = Column(
-        SQLEnum(AuditAction, name='audit_action', create_type=False),
-        nullable=False
-    )
-    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id"), nullable=False)
+    actor_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    remark: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(String, nullable=False) # e.g. 'status_change', 'comment'
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
     # Relationships
-    task = relationship("Task", back_populates="task_remarks")
+    task = relationship("Task", back_populates="historical_remarks")
+    actor = relationship("User")

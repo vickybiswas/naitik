@@ -11,7 +11,7 @@ import Link from 'next/link';
 export default function SettingsPage() {
   const { isLiveMode, setLiveMode } = useData();
   const { user, logout } = useAuth();
-  const [apiEndpoint, setApiEndpoint] = useState('http://localhost:3000/api');
+  const [apiEndpoint, setApiEndpoint] = useState('http://localhost:8003/api');
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
@@ -89,7 +89,7 @@ export default function SettingsPage() {
                     type="text"
                     value={apiEndpoint}
                     onChange={(e) => setApiEndpoint(e.target.value)}
-                    placeholder="http://localhost:3000/api"
+                    placeholder="http://localhost:8003/api"
                     className="flex-1 px-3 py-2 border rounded-md text-sm"
                   />
                   <Button onClick={handleSaveEndpoint} size="sm" className="gap-2">

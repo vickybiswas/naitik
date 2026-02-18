@@ -15,7 +15,13 @@
     "schemas": {
       "User": {
         "type": "object",
-        "required": ["id", "email", "name", "role_id", "created_at"],
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role_id",
+          "created_at"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -48,7 +54,12 @@
       },
       "Role": {
         "type": "object",
-        "required": ["id", "name", "access_level", "permissions"],
+        "required": [
+          "id",
+          "name",
+          "access_level",
+          "permissions"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -62,7 +73,11 @@
           },
           "access_level": {
             "type": "string",
-            "enum": ["global", "event", "view-only"],
+            "enum": [
+              "global",
+              "event",
+              "view-only"
+            ],
             "description": "Scope of access",
             "example": "event"
           },
@@ -72,13 +87,21 @@
             "items": {
               "type": "string"
             },
-            "example": ["perm-create-tasks", "perm-edit-tasks", "perm-view-audit"]
+            "example": [
+              "perm-create-tasks",
+              "perm-edit-tasks",
+              "perm-view-audit"
+            ]
           }
         }
       },
       "Permission": {
         "type": "object",
-        "required": ["id", "resource", "action"],
+        "required": [
+          "id",
+          "resource",
+          "action"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -87,13 +110,25 @@
           },
           "resource": {
             "type": "string",
-            "enum": ["task", "workflow", "role", "event", "audit", "notification"],
+            "enum": [
+              "task",
+              "workflow",
+              "role",
+              "event",
+              "audit",
+              "notification"
+            ],
             "description": "Resource type",
             "example": "task"
           },
           "action": {
             "type": "string",
-            "enum": ["create", "read", "update", "delete"],
+            "enum": [
+              "create",
+              "read",
+              "update",
+              "delete"
+            ],
             "description": "Action allowed on resource",
             "example": "create"
           }
@@ -101,7 +136,14 @@
       },
       "Event": {
         "type": "object",
-        "required": ["id", "name", "status", "workflow_id", "created_by", "created_at"],
+        "required": [
+          "id",
+          "name",
+          "status",
+          "workflow_id",
+          "created_by",
+          "created_at"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -120,7 +162,12 @@
           },
           "status": {
             "type": "string",
-            "enum": ["planning", "in-progress", "completed", "cancelled"],
+            "enum": [
+              "planning",
+              "in-progress",
+              "completed",
+              "cancelled"
+            ],
             "description": "Event lifecycle status",
             "example": "in-progress"
           },
@@ -150,7 +197,14 @@
       },
       "Workflow": {
         "type": "object",
-        "required": ["id", "name", "template_id", "dag_definition", "created_by", "created_at"],
+        "required": [
+          "id",
+          "name",
+          "template_id",
+          "dag_definition",
+          "created_by",
+          "created_at"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -180,7 +234,10 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["id", "task_name"],
+                  "required": [
+                    "id",
+                    "task_name"
+                  ],
                   "properties": {
                     "id": {
                       "type": "string",
@@ -197,7 +254,10 @@
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["from", "to"],
+                  "required": [
+                    "from",
+                    "to"
+                  ],
                   "properties": {
                     "from": {
                       "type": "string",
@@ -226,7 +286,15 @@
       },
       "Task": {
         "type": "object",
-        "required": ["id", "event_id", "name", "status", "assigned_user_id", "role_id", "created_at"],
+        "required": [
+          "id",
+          "event_id",
+          "name",
+          "status",
+          "assigned_user_id",
+          "role_id",
+          "created_at"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -250,7 +318,13 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "in-progress", "on-hold", "completed", "cancelled"],
+            "enum": [
+              "pending",
+              "in-progress",
+              "on-hold",
+              "completed",
+              "cancelled"
+            ],
             "description": "Task status",
             "example": "in-progress"
           },
@@ -266,7 +340,12 @@
           },
           "priority": {
             "type": "string",
-            "enum": ["low", "medium", "high", "critical"],
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
             "description": "Task priority level",
             "example": "high"
           },
@@ -297,7 +376,13 @@
       },
       "Audit": {
         "type": "object",
-        "required": ["id", "task_id", "action", "user_id", "timestamp"],
+        "required": [
+          "id",
+          "task_id",
+          "action",
+          "user_id",
+          "timestamp"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -311,7 +396,13 @@
           },
           "action": {
             "type": "string",
-            "enum": ["created", "status_changed", "assigned", "comment_added", "deleted"],
+            "enum": [
+              "created",
+              "status_changed",
+              "assigned",
+              "comment_added",
+              "deleted"
+            ],
             "description": "Type of action performed",
             "example": "status_changed"
           },
@@ -344,7 +435,12 @@
       },
       "Notification": {
         "type": "object",
-        "required": ["id", "type", "user_id", "created_at"],
+        "required": [
+          "id",
+          "type",
+          "user_id",
+          "created_at"
+        ],
         "properties": {
           "id": {
             "type": "string",
@@ -353,7 +449,13 @@
           },
           "type": {
             "type": "string",
-            "enum": ["task_assigned", "task_completed", "status_changed", "dependency_ready", "urgent_update"],
+            "enum": [
+              "task_assigned",
+              "task_completed",
+              "status_changed",
+              "dependency_ready",
+              "urgent_update"
+            ],
             "description": "Notification type",
             "example": "task_assigned"
           },
@@ -388,10 +490,82 @@
             "example": "2024-01-15T10:30:00Z"
           }
         }
+      },
+      "AuthToken": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "JWT access token"
+          },
+          "token_type": {
+            "type": "string",
+            "example": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "description": "Token expiration in seconds"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "Authenticated user ID"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
       }
     }
   },
   "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Login with email and password",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        }
+      }
+    },
     "/events": {
       "get": {
         "summary": "List all events",
@@ -476,7 +650,13 @@
                 "properties": {
                   "status": {
                     "type": "string",
-                    "enum": ["pending", "in-progress", "on-hold", "completed", "cancelled"]
+                    "enum": [
+                      "pending",
+                      "in-progress",
+                      "on-hold",
+                      "completed",
+                      "cancelled"
+                    ]
                   },
                   "remarks": {
                     "type": "string"
@@ -595,14 +775,24 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["task_id", "action", "user_id"],
+                "required": [
+                  "task_id",
+                  "action",
+                  "user_id"
+                ],
                 "properties": {
                   "task_id": {
                     "type": "string"
                   },
                   "action": {
                     "type": "string",
-                    "enum": ["created", "status_changed", "assigned", "comment_added", "deleted"]
+                    "enum": [
+                      "created",
+                      "status_changed",
+                      "assigned",
+                      "comment_added",
+                      "deleted"
+                    ]
                   },
                   "user_id": {
                     "type": "string"

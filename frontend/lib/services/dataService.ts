@@ -6,7 +6,7 @@ import * as Schemas from '@/lib/validators/schemas';
 // Deterministic random generator (seeded for consistency)
 class SeededRandom {
   private seed: number;
-  
+
   constructor(seed: number) {
     this.seed = seed;
   }
@@ -57,7 +57,7 @@ class MockDataGenerator {
   generateUsers(): Types.User[] {
     const firstNames = ['Alice', 'Bob', 'Charlie', 'Diana', 'Evan'];
     const lastNames = ['Johnson', 'Smith', 'Williams', 'Brown', 'Jones'];
-    
+
     return firstNames.map((first, idx) => {
       const id = `user-${String(idx + 1).padStart(3, '0')}`;
       return {
@@ -123,7 +123,7 @@ class MockDataGenerator {
 
   generateWorkflows(): Types.Workflow[] {
     const workflows: Types.Workflow[] = [];
-    
+
     for (let i = 0; i < 3; i++) {
       const id = `workflow-${String(i + 1).padStart(3, '0')}`;
       workflows.push({
@@ -227,7 +227,7 @@ class MockDataGenerator {
   }
 
   generateNotifications(users: Types.User[], tasks: Types.Task[]): Types.Notification[] {
-    const types: Array<'task_assigned' | 'task_completed' | 'status_changed' | 'dependency_ready' | 'urgent_update'> = 
+    const types: Array<'task_assigned' | 'task_completed' | 'status_changed' | 'dependency_ready' | 'urgent_update'> =
       ['task_assigned', 'task_completed', 'status_changed'];
 
     return users.slice(0, 3).map((user, idx) => ({
@@ -272,14 +272,51 @@ export class DataService {
 
   constructor() {
     this.mockData = new MockDataGenerator().generate();
+    this.initializeMode();
+  }
+
+  private initializeMode() {
+    if (typeof window !== 'undefined') {
+      const savedMode = localStorage.getItem('naitik_mode');
+      this.isLiveMode = savedMode === 'live';
+
+      // Cleanup stale port 3000 endpoint if present
+      const savedEndpoint = localStorage.getItem('naitik_api_endpoint');
+      if (savedEndpoint && savedEndpoint.includes(':3000')) {
+        console.log('Cleaning up stale API endpoint from localStorage');
+        localStorage.removeItem('naitik_api_endpoint');
+      }
+    }
   }
 
   setMode(liveMode: boolean) {
     this.isLiveMode = liveMode;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('naitik_mode', liveMode ? 'live' : 'mock');
+    }
   }
 
   getMode(): boolean {
     return this.isLiveMode;
+  }
+
+  async login(credentials: Types.LoginRequest): Promise<Types.AuthToken> {
+    if (this.isLiveMode) {
+      return this.postToAPI('/auth/login', credentials);
+    }
+
+    // Mock mode
+    const user = this.mockData?.users.find(u => u.email === credentials.email);
+    if (user && credentials.password === 'demo') {
+      return {
+        access_token: `mock-token-${user.id}`,
+        token_type: 'bearer',
+        expires_in: 3600,
+        user_id: user.id
+      };
+    }
+
+    throw new Error('Invalid credentials');
   }
 
   // Data access methods with validation
@@ -390,11 +427,16 @@ export class DataService {
   // API helpers (prepared for real backend)
   private async fetchFromAPI(endpoint: string): Promise<any> {
     try {
-      const response = await fetch(`/api${endpoint}`, {
-        headers: {
-          'Authorization': `Bearer ${this.getAuthToken()}`,
-        },
-      });
+      const baseUrl = this.getApiBaseUrl();
+      const headers: Record<string, string> = {
+        'ngrok-skip-browser-warning': 'true',
+      };
+      const token = this.getAuthToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const response = await fetch(`${baseUrl}${endpoint}`, { headers });
       if (!response.ok) throw new Error(`API error: ${response.status}`);
       return response.json();
     } catch (error) {
@@ -404,32 +446,54 @@ export class DataService {
   }
 
   private async postToAPI(endpoint: string, data: any): Promise<any> {
-    const response = await fetch(`/api${endpoint}`, {
+    const baseUrl = this.getApiBaseUrl();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    };
+    const token = this.getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${baseUrl}${endpoint}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${this.getAuthToken()}`,
-      },
+      headers,
       body: JSON.stringify(data),
     });
     return response.json();
   }
 
   private async patchToAPI(endpoint: string, data: any): Promise<any> {
-    const response = await fetch(`/api${endpoint}`, {
+    const baseUrl = this.getApiBaseUrl();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    };
+    const token = this.getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${baseUrl}${endpoint}`, {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${this.getAuthToken()}`,
-      },
+      headers,
       body: JSON.stringify(data),
     });
     return response.json();
   }
 
+  private getApiBaseUrl(): string {
+    if (typeof window !== 'undefined') {
+      const customEndpoint = localStorage.getItem('naitik_api_endpoint');
+      if (customEndpoint) return customEndpoint;
+    }
+    return 'http://localhost:8003/api';
+  }
+
   private getAuthToken(): string {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('auth_token') || '';
+      return localStorage.getItem('naitik_auth_token') || '';
     }
     return '';
   }

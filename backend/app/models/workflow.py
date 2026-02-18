@@ -1,76 +1,50 @@
-"""
-SQLAlchemy ORM models for Workflow, WorkflowNode, WorkflowEdge.
-"""
-import uuid
-from datetime import datetime, timezone
-from sqlalchemy import Column, String, Boolean, DateTime, ForeignKey, Text
-from sqlalchemy.orm import relationship
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from datetime import datetime
+from uuid import UUID, uuid4
+from sqlalchemy import String, DateTime, ForeignKey, Boolean, Integer
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.core.database import Base
 
-
 class Workflow(Base):
-    """Workflow model - maps to workflows table."""
     __tablename__ = "workflows"
-    
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    name = Column(String, nullable=False)
-    template_id = Column(UUID(as_uuid=True), nullable=True)
-    is_template = Column(Boolean, nullable=False, default=False)
-    dag_definition = Column(JSONB, nullable=False)  # {nodes: [], edges: []}
-    created_by = Column(UUID(as_uuid=True), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime(timezone=True), nullable=True)
-    deleted = Column(Boolean, nullable=False, default=False)
-    deleted_at = Column(DateTime(timezone=True), nullable=True)
-    
-    # Relationships
-    nodes = relationship("WorkflowNode", back_populates="workflow", lazy="selectin", cascade="all, delete-orphan")
-    edges = relationship("WorkflowEdge", back_populates="workflow", lazy="selectin", cascade="all, delete-orphan")
-    events = relationship("Event", back_populates="workflow", lazy="selectin")
 
+    id: Mapped[str] = mapped_column(String, primary_key=True) # e.g. 'workflow-conf-2024'
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    template_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    is_template: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    dag_definition: Mapped[dict] = mapped_column(JSONB, nullable=False) # Stores full DAG for quick access
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
+
+    # Relationships
+    creator = relationship("User", back_populates="workflows_created")
+    events = relationship("Event", back_populates="workflow")
+    nodes = relationship("WorkflowNode", back_populates="workflow", cascade="all, delete-orphan")
+    edges = relationship("WorkflowEdge", back_populates="workflow", cascade="all, delete-orphan")
 
 class WorkflowNode(Base):
-    """Workflow node model - maps to workflow_nodes table."""
     __tablename__ = "workflow_nodes"
-    
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    workflow_id = Column(UUID(as_uuid=True), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False)
-    node_key = Column(String, nullable=False)  # Original 'node-1' style key
-    task_name = Column(String, nullable=False)
-    role_id = Column(UUID(as_uuid=True), nullable=True)
-    meta = Column(JSONB, nullable=True)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    deleted = Column(Boolean, nullable=False, default=False)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id"), nullable=False)
+    node_key: Mapped[str] = mapped_column(String, nullable=False) # 'node-1' from JSON
+    task_name: Mapped[str] = mapped_column(String, nullable=False)
+    role_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    meta: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     
     # Relationships
     workflow = relationship("Workflow", back_populates="nodes")
-    outgoing_edges = relationship(
-        "WorkflowEdge",
-        foreign_keys="WorkflowEdge.from_node",
-        back_populates="from_node_obj",
-        lazy="selectin"
-    )
-    incoming_edges = relationship(
-        "WorkflowEdge",
-        foreign_keys="WorkflowEdge.to_node",
-        back_populates="to_node_obj",
-        lazy="selectin"
-    )
-
 
 class WorkflowEdge(Base):
-    """Workflow edge model - maps to workflow_edges table."""
     __tablename__ = "workflow_edges"
-    
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    workflow_id = Column(UUID(as_uuid=True), ForeignKey("workflows.id", ondelete="CASCADE"), nullable=False)
-    from_node = Column(UUID(as_uuid=True), ForeignKey("workflow_nodes.id", ondelete="CASCADE"), nullable=False)
-    to_node = Column(UUID(as_uuid=True), ForeignKey("workflow_nodes.id", ondelete="CASCADE"), nullable=False)
-    created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
-    
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    workflow_id: Mapped[str] = mapped_column(ForeignKey("workflows.id"), nullable=False)
+    from_node_id: Mapped[UUID] = mapped_column(ForeignKey("workflow_nodes.id"), nullable=False)
+    to_node_id: Mapped[UUID] = mapped_column(ForeignKey("workflow_nodes.id"), nullable=False)
+
     # Relationships
     workflow = relationship("Workflow", back_populates="edges")
-    from_node_obj = relationship("WorkflowNode", foreign_keys=[from_node], back_populates="outgoing_edges")
-    to_node_obj = relationship("WorkflowNode", foreign_keys=[to_node], back_populates="incoming_edges")
+    from_node = relationship("WorkflowNode", foreign_keys=[from_node_id])
+    to_node = relationship("WorkflowNode", foreign_keys=[to_node_id])

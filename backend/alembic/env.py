@@ -1,6 +1,3 @@
-"""
-Alembic environment configuration for async SQLAlchemy.
-"""
 import asyncio
 from logging.config import fileConfig
 import os
@@ -9,44 +6,27 @@ import sys
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
-
 from alembic import context
 
 # Add the backend directory to Python path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# this is the Alembic Config object, which provides
-# access to the values within the .ini file in use.
+# Import config and Base
+from app.core.config import get_settings
+from app.core.database import Base
+# Import all models to ensure they are registered in metadata
+from app.models import * 
+
 config = context.config
 
-# Interpret the config file for Python logging.
-# This line sets up loggers basically.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-
 def get_url():
-    """Get database URL for migrations from environment."""
-    from dotenv import load_dotenv
-    load_dotenv()
-    return os.environ.get("DATABASE_URL", "")
+    settings = get_settings()
+    return settings.DATABASE_URL
 
-
-def get_metadata():
-    """Import metadata after path setup to avoid circular imports."""
-    # Import Base and all models directly to register them
-    from sqlalchemy.orm import DeclarativeBase
-    
-    class Base(DeclarativeBase):
-        pass
-    
-    # Define metadata here to avoid circular imports
-    # The migration will use raw SQL anyway
-    return Base.metadata
-
-
-target_metadata = get_metadata()
-
+target_metadata = Base.metadata
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
@@ -63,9 +43,7 @@ def run_migrations_offline() -> None:
     with context.begin_transaction():
         context.run_migrations()
 
-
 def do_run_migrations(connection: Connection) -> None:
-    """Run migrations with connection."""
     context.configure(
         connection=connection,
         target_metadata=target_metadata,
@@ -76,11 +54,10 @@ def do_run_migrations(connection: Connection) -> None:
     with context.begin_transaction():
         context.run_migrations()
 
-
 async def run_async_migrations() -> None:
     """Run migrations asynchronously."""
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = get_url()
+    configuration["sqlalchemy.url"] = get_url() # Override with env var
     
     connectable = async_engine_from_config(
         configuration,
@@ -93,11 +70,9 @@ async def run_async_migrations() -> None:
 
     await connectable.dispose()
 
-
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode."""
     asyncio.run(run_async_migrations())
-
 
 if context.is_offline_mode():
     run_migrations_offline()

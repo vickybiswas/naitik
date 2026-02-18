@@ -6,7 +6,7 @@ DO $$ BEGIN
     CREATE TYPE event_status AS ENUM ('planning','in-progress','completed','cancelled');
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'task_status') THEN
-    CREATE TYPE task_status AS ENUM ('pending','in-progress','on-hold','completed','cancelled');
+    CREATE TYPE task_status AS ENUM ('pending','in-progress','on-hold','validate','completed','cancelled');
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'task_priority') THEN
     CREATE TYPE task_priority AS ENUM ('low','medium','high','critical');

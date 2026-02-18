@@ -14,9 +14,9 @@ export function DashboardNav() {
   const data = useData();
   const notifications = data?.notifications || [];
 
-  const unreadNotifications = useMemo(() => 
+  const unreadNotifications = useMemo(() =>
     user ? notifications.filter(n => !n.read && n.user_id === user.id) : []
-  , [user, notifications]);
+    , [user, notifications]);
 
   const handleLogout = () => {
     logout();

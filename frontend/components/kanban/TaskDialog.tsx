@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import type { Task, Notification } from '@/lib/types/generated';
+import type { Task, Notification, Audit } from '@/lib/types/generated';
 import { useAuth } from '@/lib/auth/authContext';
 import { useData } from '@/lib/contexts/DataContext';
 import {
@@ -31,6 +31,7 @@ export function TaskDialog({ task, open, onOpenChange, onTaskUpdated }: TaskDial
   const data = useData();
   const users = data?.users || [];
   const tasks = data?.tasks || [];
+  const audits = data?.audit || [];
   const updateTask = data?.updateTask;
   const addAuditEntry = data?.addAuditEntry;
 
@@ -48,10 +49,9 @@ export function TaskDialog({ task, open, onOpenChange, onTaskUpdated }: TaskDial
   }, [dependencies]);
 
   // Find audit trail entries for this task
-  const auditTrail = useMemo(() => {
-    // This would need to be stored in context if needed
-    return [];
-  }, []);
+  const auditTrail = useMemo<Audit[]>(() => {
+    return audits.filter(a => a.task_id === task.id);
+  }, [audits, task.id]);
 
   const assignedUser = useMemo(() => users.find((u) => u.id === task.assigned_user_id), [task.assigned_user_id, users]);
 
@@ -122,11 +122,10 @@ export function TaskDialog({ task, open, onOpenChange, onTaskUpdated }: TaskDial
                   <div key={dep.id} className="p-3 bg-background border border-border rounded-lg flex items-start gap-3">
                     <div className="flex-1">
                       <p className="text-sm font-semibold text-foreground">{dep.name}</p>
-                      <p className={`text-xs mt-1 font-semibold capitalize ${
-                        dep.status === 'completed'
+                      <p className={`text-xs mt-1 font-semibold capitalize ${dep.status === 'completed'
                           ? 'text-green-600 dark:text-green-400'
                           : 'text-amber-600 dark:text-amber-400'
-                      }`}>
+                        }`}>
                         {dep.status}
                       </p>
                     </div>

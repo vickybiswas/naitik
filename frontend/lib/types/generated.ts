@@ -94,3 +94,15 @@ export interface Notification {
   read: boolean;
   created_at: string;
 }
+
+export interface AuthToken {
+  access_token: string;
+  token_type: string;
+  expires_in?: number;
+  user_id?: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}

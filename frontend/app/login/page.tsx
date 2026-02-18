@@ -12,7 +12,7 @@ import { Calendar, Loader2, LogIn } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading, login } = useAuth();
+  const { user, isLoading: authLoading, login, loginAs } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [users, setUsers] = useState<User[]>([]);
@@ -21,12 +21,15 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [showDemoUsers, setShowDemoUsers] = useState(false);
+  const [isLiveMode, setIsLiveMode] = useState(false);
+
+  const dataService = getDataService();
 
   // Initialize data on mount
   useEffect(() => {
+    setIsLiveMode(dataService.getMode());
     const loadData = async () => {
       try {
-        const dataService = getDataService();
         const usersData = await dataService.getUsers();
         const rolesData = await dataService.getRoles();
         setUsers(usersData);
@@ -38,7 +41,14 @@ export default function LoginPage() {
       }
     };
     loadData();
-  }, []);
+  }, [dataService]);
+
+  const handleToggleMode = (live: boolean) => {
+    dataService.setMode(live);
+    setIsLiveMode(live);
+    // Reload data if needed
+    window.location.reload();
+  };
 
   // Redirect if already logged in
   useEffect(() => {
@@ -58,7 +68,7 @@ export default function LoginPage() {
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+
     if (!email || !password) {
       setError('Please enter both email and password');
       return;
@@ -66,24 +76,22 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      // Find user by email and verify password (in demo, password = "demo")
-      const userData = users.find((u) => u.email === email && password === 'demo');
-      if (userData) {
-        login(userData.id, userData);
-      } else {
-        setError('Invalid email or password. Password for all demo users is "demo"');
-      }
-    } catch (err) {
-      setError('Login failed. Please try again.');
+      await login({ email, password });
+    } catch (err: any) {
+      setError(err.message || 'Login failed. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleDemoLogin = (userId: string) => {
-    const userData = users.find((u) => u.id === userId);
-    if (userData) {
-      login(userId, userData);
+  const handleDemoLogin = async (userId: string) => {
+    setIsSubmitting(true);
+    try {
+      await loginAs(userId);
+    } catch (err: any) {
+      setError(err.message || 'Demo login failed');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -104,7 +112,23 @@ export default function LoginPage() {
         {/* Login Card - Password Form */}
         <Card className="border border-border">
           <CardHeader>
-            <CardTitle>Login with Email</CardTitle>
+            <div className="flex justify-between items-center mb-2">
+              <CardTitle>Login with Email</CardTitle>
+              <div className="flex bg-muted p-1 rounded-md text-xs">
+                <button
+                  onClick={() => handleToggleMode(false)}
+                  className={`px-2 py-1 rounded-sm transition ${!isLiveMode ? 'bg-background shadow-sm text-foreground font-semibold' : 'text-foreground/50 hover:text-foreground'}`}
+                >
+                  Mock
+                </button>
+                <button
+                  onClick={() => handleToggleMode(true)}
+                  className={`px-2 py-1 rounded-sm transition ${isLiveMode ? 'bg-background shadow-sm text-foreground font-semibold' : 'text-foreground/50 hover:text-foreground'}`}
+                >
+                  API
+                </button>
+              </div>
+            </div>
             <CardDescription>Enter your credentials to access the dashboard.</CardDescription>
           </CardHeader>
           <CardContent>

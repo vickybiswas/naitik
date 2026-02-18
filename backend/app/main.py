@@ -1,7 +1,3 @@
-"""
-Naitik Event Management API
-Production-level FastAPI application with SQLAlchemy, Alembic, and Supabase Auth.
-"""
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException
@@ -11,14 +7,14 @@ from fastapi.openapi.utils import get_openapi
 
 from app.core.config import get_settings
 from app.routes import (
-    auth_router,
-    users_router,
-    roles_router,
-    events_router,
-    workflows_router,
-    tasks_router,
-    audit_router,
-    notifications_router,
+    users,
+    roles,
+    events,
+    workflows,
+    tasks,
+    audit,
+    notifications,
+    auth,
 )
 
 # Configure logging
@@ -74,7 +70,8 @@ def custom_openapi():
     
     # Add server URL
     openapi_schema["servers"] = [
-        {"url": "https://api.naitik.local", "description": "Local mock server"}
+        {"url": "https://api.naitik.local", "description": "Local mock server"},
+        {"url": "/api", "description": "Relative path"}
     ]
     
     app.openapi_schema = openapi_schema
@@ -84,17 +81,27 @@ def custom_openapi():
 app.openapi = custom_openapi
 
 
-# Global exception handler
+# Request logging middleware
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    auth_header = request.headers.get("Authorization")
+    logger.info(f"Incoming request: {request.method} {request.url.path} - Auth: {auth_header[:30] if auth_header else 'None'}")
+    response = await call_next(request)
+    return response
+
+# Explicit handler for HTTPException to ensure internal errors are logged
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    logger.warning(f"HTTPException {exc.status_code}: {exc.detail}")
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail}
+    )
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    """Handle all unhandled exceptions."""
+    """Handle all other unhandled exceptions."""
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
-    
-    if isinstance(exc, HTTPException):
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={"detail": exc.detail}
-        )
     
     # Return 500 for unhandled errors with generic message
     return JSONResponse(
@@ -104,14 +111,14 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 
 # Include API routers with /api prefix
-app.include_router(auth_router, prefix="/api")
-app.include_router(users_router, prefix="/api")
-app.include_router(roles_router, prefix="/api")
-app.include_router(events_router, prefix="/api")
-app.include_router(workflows_router, prefix="/api")
-app.include_router(tasks_router, prefix="/api")
-app.include_router(audit_router, prefix="/api")
-app.include_router(notifications_router, prefix="/api")
+app.include_router(auth.router, prefix="/api", tags=["Authentication"])
+app.include_router(users.router, prefix="/api", tags=["Users"])
+app.include_router(roles.router, prefix="/api", tags=["Roles"])
+app.include_router(events.router, prefix="/api", tags=["Events"])
+app.include_router(workflows.router, prefix="/api", tags=["Workflows"])
+app.include_router(tasks.router, prefix="/api", tags=["Tasks"])
+app.include_router(audit.router, prefix="/api", tags=["Audit"])
+app.include_router(notifications.router, prefix="/api", tags=["Notifications"])
 
 
 # Health check endpoint

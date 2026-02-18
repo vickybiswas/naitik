@@ -1,0 +1,660 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "Naitik Event Management API",
+    "version": "1.0.0",
+    "description": "Complete event workflow management system with RBAC and DAG-based task dependencies"
+  },
+  "servers": [
+    {
+      "url": "https://api.naitik.local",
+      "description": "Local mock server"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "User": {
+        "type": "object",
+        "required": ["id", "email", "name", "role_id", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique user identifier",
+            "example": "user-001"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "description": "User email address",
+            "example": "alice@naitik.com"
+          },
+          "name": {
+            "type": "string",
+            "description": "User full name",
+            "example": "Alice Johnson"
+          },
+          "role_id": {
+            "type": "string",
+            "description": "Primary role assigned to user",
+            "example": "role-event-manager"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Account creation timestamp",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "required": ["id", "name", "access_level", "permissions"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique role identifier",
+            "example": "role-event-manager"
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable role name",
+            "example": "Event Manager"
+          },
+          "access_level": {
+            "type": "string",
+            "enum": ["global", "event", "view-only"],
+            "description": "Scope of access",
+            "example": "event"
+          },
+          "permissions": {
+            "type": "array",
+            "description": "List of permission IDs",
+            "items": {
+              "type": "string"
+            },
+            "example": ["perm-create-tasks", "perm-edit-tasks", "perm-view-audit"]
+          }
+        }
+      },
+      "Permission": {
+        "type": "object",
+        "required": ["id", "resource", "action"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique permission identifier",
+            "example": "perm-create-tasks"
+          },
+          "resource": {
+            "type": "string",
+            "enum": ["task", "workflow", "role", "event", "audit", "notification"],
+            "description": "Resource type",
+            "example": "task"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["create", "read", "update", "delete"],
+            "description": "Action allowed on resource",
+            "example": "create"
+          }
+        }
+      },
+      "Event": {
+        "type": "object",
+        "required": ["id", "name", "status", "workflow_id", "created_by", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique event identifier",
+            "example": "event-2024-summit"
+          },
+          "name": {
+            "type": "string",
+            "description": "Event name",
+            "example": "Annual Tech Summit 2024"
+          },
+          "description": {
+            "type": "string",
+            "description": "Event description",
+            "example": "Global conference for tech leaders"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["planning", "in-progress", "completed", "cancelled"],
+            "description": "Event lifecycle status",
+            "example": "in-progress"
+          },
+          "workflow_id": {
+            "type": "string",
+            "description": "Associated workflow template ID",
+            "example": "workflow-conference-2024"
+          },
+          "created_by": {
+            "type": "string",
+            "description": "User ID of event creator",
+            "example": "user-001"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Event creation timestamp",
+            "example": "2024-01-01T00:00:00Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        }
+      },
+      "Workflow": {
+        "type": "object",
+        "required": ["id", "name", "template_id", "dag_definition", "created_by", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique workflow identifier",
+            "example": "workflow-conf-2024"
+          },
+          "name": {
+            "type": "string",
+            "description": "Workflow name",
+            "example": "Conference Setup Workflow"
+          },
+          "template_id": {
+            "type": "string",
+            "description": "Workflow template ID if from template",
+            "example": "template-conference"
+          },
+          "is_template": {
+            "type": "boolean",
+            "description": "Whether this is a reusable template",
+            "example": false
+          },
+          "dag_definition": {
+            "type": "object",
+            "description": "DAG definition with nodes and edges",
+            "properties": {
+              "nodes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "task_name"],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "example": "node-1"
+                    },
+                    "task_name": {
+                      "type": "string",
+                      "example": "Venue Booking"
+                    }
+                  }
+                }
+              },
+              "edges": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["from", "to"],
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "example": "node-1"
+                    },
+                    "to": {
+                      "type": "string",
+                      "example": "node-2"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "created_by": {
+            "type": "string",
+            "description": "User ID of creator",
+            "example": "user-001"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-01T00:00:00Z"
+          }
+        }
+      },
+      "Task": {
+        "type": "object",
+        "required": ["id", "event_id", "name", "status", "assigned_user_id", "role_id", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique task identifier",
+            "example": "task-001"
+          },
+          "event_id": {
+            "type": "string",
+            "description": "Associated event ID",
+            "example": "event-2024-summit"
+          },
+          "name": {
+            "type": "string",
+            "description": "Task name",
+            "example": "Book Venue"
+          },
+          "description": {
+            "type": "string",
+            "description": "Task description",
+            "example": "Secure venue for 500+ attendees"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "in-progress", "on-hold", "completed", "cancelled"],
+            "description": "Task status",
+            "example": "in-progress"
+          },
+          "assigned_user_id": {
+            "type": "string",
+            "description": "User currently assigned to task",
+            "example": "user-001"
+          },
+          "role_id": {
+            "type": "string",
+            "description": "Role required to complete task",
+            "example": "role-event-manager"
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "critical"],
+            "description": "Task priority level",
+            "example": "high"
+          },
+          "dependencies": {
+            "type": "array",
+            "description": "List of task IDs that must complete first",
+            "items": {
+              "type": "string"
+            },
+            "example": []
+          },
+          "remarks": {
+            "type": "string",
+            "description": "Latest status update remarks",
+            "example": "Awaiting final confirmation from venue"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-01T00:00:00Z"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        }
+      },
+      "Audit": {
+        "type": "object",
+        "required": ["id", "task_id", "action", "user_id", "timestamp"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique audit log entry ID",
+            "example": "audit-001"
+          },
+          "task_id": {
+            "type": "string",
+            "description": "Associated task ID",
+            "example": "task-001"
+          },
+          "action": {
+            "type": "string",
+            "enum": ["created", "status_changed", "assigned", "comment_added", "deleted"],
+            "description": "Type of action performed",
+            "example": "status_changed"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "User who performed action",
+            "example": "user-001"
+          },
+          "old_value": {
+            "type": "string",
+            "description": "Previous value before change",
+            "example": "pending"
+          },
+          "new_value": {
+            "type": "string",
+            "description": "New value after change",
+            "example": "in-progress"
+          },
+          "remarks": {
+            "type": "string",
+            "description": "Additional details about the change",
+            "example": "Started working on venue booking"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "required": ["id", "type", "user_id", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique notification ID",
+            "example": "notif-001"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["task_assigned", "task_completed", "status_changed", "dependency_ready", "urgent_update"],
+            "description": "Notification type",
+            "example": "task_assigned"
+          },
+          "task_id": {
+            "type": "string",
+            "description": "Related task ID if applicable",
+            "example": "task-001"
+          },
+          "user_id": {
+            "type": "string",
+            "description": "User receiving notification",
+            "example": "user-001"
+          },
+          "title": {
+            "type": "string",
+            "description": "Notification title",
+            "example": "New Task Assigned"
+          },
+          "message": {
+            "type": "string",
+            "description": "Notification message",
+            "example": "You have been assigned to 'Book Venue' task"
+          },
+          "read": {
+            "type": "boolean",
+            "description": "Whether notification has been read",
+            "example": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/events": {
+      "get": {
+        "summary": "List all events",
+        "operationId": "listEvents",
+        "responses": {
+          "200": {
+            "description": "List of events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Event"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new event",
+        "operationId": "createEvent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Event created"
+          }
+        }
+      }
+    },
+    "/tasks": {
+      "get": {
+        "summary": "List all tasks",
+        "operationId": "listTasks",
+        "responses": {
+          "200": {
+            "description": "List of tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Task"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "put": {
+        "summary": "Update task",
+        "operationId": "updateTask",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": ["pending", "in-progress", "on-hold", "completed", "cancelled"]
+                  },
+                  "remarks": {
+                    "type": "string"
+                  },
+                  "assigned_user_id": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Task updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workflows": {
+      "get": {
+        "summary": "List all workflows",
+        "operationId": "listWorkflows",
+        "responses": {
+          "200": {
+            "description": "List of workflows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Workflow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/roles": {
+      "get": {
+        "summary": "List all roles",
+        "operationId": "listRoles",
+        "responses": {
+          "200": {
+            "description": "List of roles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Role"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "List all users",
+        "operationId": "listUsers",
+        "responses": {
+          "200": {
+            "description": "List of users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "summary": "List audit trail",
+        "operationId": "listAudit",
+        "responses": {
+          "200": {
+            "description": "List of audit entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Audit"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create audit entry",
+        "operationId": "createAudit",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["task_id", "action", "user_id"],
+                "properties": {
+                  "task_id": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": ["created", "status_changed", "assigned", "comment_added", "deleted"]
+                  },
+                  "user_id": {
+                    "type": "string"
+                  },
+                  "old_value": {
+                    "type": "string"
+                  },
+                  "new_value": {
+                    "type": "string"
+                  },
+                  "remarks": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Audit entry created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Audit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "summary": "List notifications",
+        "operationId": "listNotifications",
+        "responses": {
+          "200": {
+            "description": "List of notifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Notification"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -32,14 +32,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [audit, setAudit] = useState<Types.Audit[]>([]);
   const [notifications, setNotifications] = useState<Types.Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const dataService = getDataService();
   const [isLiveMode, setIsLiveMode] = useState(false);
 
-  const dataService = getDataService();
+  useEffect(() => {
+    setIsLiveMode(dataService.getMode());
+  }, []);
 
   const refetchData = async () => {
     setLoading(true);
     try {
-      const [usersData, rolesData, eventsData, tasksData, workflowsData, auditData, notificationsData] = 
+      const [usersData, rolesData, eventsData, tasksData, workflowsData, auditData, notificationsData] =
         await Promise.all([
           dataService.getUsers(),
           dataService.getRoles(),

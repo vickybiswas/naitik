@@ -4,7 +4,7 @@ Authentication routes.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_db_session
+from app.core.database import get_db
 from app.schemas.common import AuthToken, LoginRequest
 from app.services.auth_service import auth_service
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 @router.post("/login", response_model=AuthToken)
 async def login(
     request: LoginRequest,
-    db: AsyncSession = Depends(get_db_session)
+    db: AsyncSession = Depends(get_db)
 ):
     """
     Login with email and password via Supabase Auth.

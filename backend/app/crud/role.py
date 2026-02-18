@@ -39,10 +39,10 @@ async def create_role(
     permission_ids: List[UUID] = None
 ) -> Role:
     """Create a new role with permissions."""
-    from app.models import RoleAccessLevel
+    from app.models import AccessLevel
     role = Role(
         name=name,
-        access_level=RoleAccessLevel(access_level)
+        access_level=AccessLevel(access_level)
     )
     db.add(role)
     await db.flush()
