@@ -20,7 +20,7 @@ async def login(
     Login with email and password via Supabase Auth.
     Returns JWT access token.
     """
-    result = await auth_service.login(request.email, request.password)
+    result = await auth_service.login(request.email, request.password, db)
     return AuthToken(
         access_token=result["access_token"],
         token_type=result["token_type"],

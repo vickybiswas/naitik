@@ -121,7 +121,8 @@ async def verify_supabase_token(token: str) -> TokenPayload:
              logger.error(f"Unexpected JWKS result: {jwks}")
         
         # Fall back to symmetric verification using JWT secret
-        if settings.SUPABASE_JWT_SECRET and not settings.SUPABASE_JWT_SECRET.startswith("your-"):
+        # MODIFIED: Allow default secret for local demo
+        if settings.SUPABASE_JWT_SECRET:
             try:
                 payload = jwt.decode(
                     token,

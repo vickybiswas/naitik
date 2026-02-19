@@ -1,6 +1,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
-from sqlalchemy import String, DateTime, ForeignKey, Text
+from sqlalchemy import String, DateTime, ForeignKey, Text, Enum
+from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -12,7 +13,7 @@ class Event(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(String, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[EventStatus] = mapped_column(String, default=EventStatus.PLANNING, nullable=False)
+    status: Mapped[EventStatus] = mapped_column(ENUM('planning', 'in-progress', 'completed', 'cancelled', name="event_status", create_type=False), default=EventStatus.PLANNING, nullable=False)
     workflow_id: Mapped[UUID] = mapped_column(ForeignKey("workflows.id"), nullable=False)
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)

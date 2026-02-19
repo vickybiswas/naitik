@@ -59,13 +59,20 @@ export const EventSchema = z.object({
   created_at: z.string().datetime(),
   updated_at: z.string().datetime().optional(),
 });
+export const EventCreateSchema = EventSchema.omit({
+  id: true,
+  created_at: true,
+  updated_at: true,
+  created_by: true
+});
+
 
 export const TaskSchema = z.object({
   id: z.string().min(1),
   event_id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().optional(),
-  status: z.enum(['pending', 'in-progress', 'on-hold', 'completed', 'cancelled']),
+  status: z.enum(['pending', 'in-progress', 'blocked', 'validate', 'done', 'cancelled']),
   assigned_user_id: z.string().min(1),
   role_id: z.string().min(1),
   priority: z.enum(['low', 'medium', 'high', 'critical']).optional(),

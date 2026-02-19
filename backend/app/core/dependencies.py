@@ -79,12 +79,31 @@ async def get_current_user(
             
             # Manual insert to ensure ID matches Supabase auth.users.id
             from app.models.user import User as UserModel
+            from app.models.role import Role
+            from app.models.user import UserRole
+            from sqlalchemy import select
+            
             user = UserModel(
                 id=UUID(user_id),
                 email=user_in.email,
                 name=user_in.name
             )
             db.add(user)
+            await db.flush() # Get user into session to use ID for role assignment
+            
+            # Fetch default Viewer role or fallback to any role
+            result = await db.execute(select(Role).where(Role.name == "Viewer"))
+            default_role = result.scalar_one_or_none()
+            
+            if not default_role:
+                # If no Viewer role, try any role (e.g. Admin if it's the only one)
+                result = await db.execute(select(Role).limit(1))
+                default_role = result.scalar_one_or_none()
+            
+            if default_role:
+                 ur = UserRole(user_id=user.id, role_id=default_role.id)
+                 db.add(ur)
+
             await db.commit()
             await db.refresh(user)
             
@@ -93,6 +112,7 @@ async def get_current_user(
         except HTTPException:
             raise
         except Exception as e:
+            logger.error(f"User sync failed: {str(e)}")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail=f"User sync failed: {str(e)}"

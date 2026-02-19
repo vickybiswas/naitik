@@ -75,7 +75,8 @@ async def update_task(
                 task_id=id, 
                 status=task_in.status, 
                 user_id=current_user.id, 
-                remarks=task_in.remarks
+                remarks=task_in.remarks,
+                assigned_user_id=task_in.assigned_user_id
             )
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))

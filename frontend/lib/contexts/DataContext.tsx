@@ -54,28 +54,54 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const refetchData = async () => {
     setLoading(true);
     try {
-      const [usersData, rolesData, eventsData, tasksData, workflowsData, auditData, notificationsData, permissionsData] =
-        await Promise.all([
-          dataService.getUsers(),
-          dataService.getRoles(),
-          dataService.getEvents(),
-          dataService.getTasks(),
-          dataService.getWorkflows(),
-          dataService.getAudit(),
-          dataService.getNotifications(),
-          dataService.getPermissions(),
-        ]);
+      const results = await Promise.allSettled([
+        dataService.getUsers(),
+        dataService.getRoles(),
+        dataService.getEvents(),
+        dataService.getTasks(),
+        dataService.getWorkflows(),
+        dataService.getAudit(),
+        dataService.getNotifications(),
+        dataService.getPermissions(),
+      ]);
 
-      setUsers(usersData || []);
-      setRoles(rolesData || []);
-      setEvents(eventsData || []);
-      setTasks(tasksData || []);
-      setWorkflows(workflowsData || []);
-      setAudit(auditData || []);
-      setNotifications(notificationsData || []);
-      setPermissions(permissionsData || []);
+      const [
+        usersResult,
+        rolesResult,
+        eventsResult,
+        tasksResult,
+        workflowsResult,
+        auditResult,
+        notificationsResult,
+        permissionsResult
+      ] = results;
+
+      if (usersResult.status === 'fulfilled') setUsers(usersResult.value || []);
+      else console.error('Failed to fetch users:', usersResult.reason);
+
+      if (rolesResult.status === 'fulfilled') setRoles(rolesResult.value || []);
+      else console.error('Failed to fetch roles:', rolesResult.reason);
+
+      if (eventsResult.status === 'fulfilled') setEvents(eventsResult.value || []);
+      else console.error('Failed to fetch events:', eventsResult.reason);
+
+      if (tasksResult.status === 'fulfilled') setTasks(tasksResult.value || []);
+      else console.error('Failed to fetch tasks:', tasksResult.reason);
+
+      if (workflowsResult.status === 'fulfilled') setWorkflows(workflowsResult.value || []);
+      else console.error('Failed to fetch workflows:', workflowsResult.reason);
+
+      if (auditResult.status === 'fulfilled') setAudit(auditResult.value || []);
+      else console.error('Failed to fetch audit:', auditResult.reason);
+
+      if (notificationsResult.status === 'fulfilled') setNotifications(notificationsResult.value || []);
+      else console.error('Failed to fetch notifications:', notificationsResult.reason);
+
+      if (permissionsResult.status === 'fulfilled') setPermissions(permissionsResult.value || []);
+      else console.error('Failed to fetch permissions:', permissionsResult.reason);
+
     } catch (error) {
-      console.error('Failed to fetch data:', error);
+      console.error('Unexpected error in refetchData:', error);
     } finally {
       setLoading(false);
     }

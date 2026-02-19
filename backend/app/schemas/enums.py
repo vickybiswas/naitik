@@ -30,9 +30,9 @@ class EventStatus(str, Enum):
 class TaskStatus(str, Enum):
     PENDING = "pending"
     IN_PROGRESS = "in-progress"
-    ON_HOLD = "on-hold"
+    BLOCKED = "blocked"
     VALIDATE = "validate"
-    COMPLETED = "completed"
+    DONE = "done"
     CANCELLED = "cancelled"
 
 class TaskPriority(str, Enum):

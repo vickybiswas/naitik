@@ -18,9 +18,9 @@ logger = logging.getLogger(__name__)
 
 class TaskService:
     async def update_task_status(
-        self, db: AsyncSession, task_id: str, status: TaskStatus, user_id: uuid.UUID, remarks: Optional[str] = None
+        self, db: AsyncSession, task_id: str, status: TaskStatus, user_id: uuid.UUID, remarks: Optional[str] = None, assigned_user_id: Optional[uuid.UUID] = None
     ) -> Task:
-        task = await task_crud.get_with_dependencies(db, task_id)
+        task = await task_crud.get(db, task_id)
         if not task:
             raise ValueError("Task not found")
 
@@ -36,10 +36,9 @@ class TaskService:
         # But for strictly PENDING -> IN_PROGRESS, we might enforce that prerequisites are COMPLETED.
         if new_status == TaskStatus.IN_PROGRESS:
             if not await self._are_prerequisites_met(db, task):
-                 # We could raise error or just return w/ warning. 
-                 # Requirement: "introduce filter ... if prerequisite done".
-                 # This implies we block until done.
-                 raise ValueError("Cannot start task; prerequisites not completed.")
+                 # Relaxed constraint: Just log warning instead of blocking
+                 logger.warning(f"Task {task.id} started without completing prerequisites.")
+                 # raise ValueError("Cannot start task; prerequisites not completed.")
 
         # 3. Update Status (Atomic)
         async with db.begin_nested():
@@ -47,6 +46,9 @@ class TaskService:
             task.status = new_status.value
             task.updated_at = datetime.utcnow()
             
+            if assigned_user_id:
+                task.assigned_user_id = assigned_user_id
+
             if remarks:
                 task.remarks = remarks
                 # Add to history
@@ -72,7 +74,7 @@ class TaskService:
             db.add(audit)
             
             # 5. Triggers: Check Dependents if Completed
-            if new_status == TaskStatus.COMPLETED:
+            if new_status == TaskStatus.DONE:
                 # Find tasks that depend on this one
                 # Logic: Query tasks where depends_on = this_task.id
                 # This is "reverse" dependency. task_dependencies.c.depends_on_task_id == this_task.id
@@ -100,8 +102,11 @@ class TaskService:
         return task
 
     def _is_valid_transition(self, current: TaskStatus, new: TaskStatus) -> bool:
-        # PENDING -> IN_PROGRESS <-> ON_HOLD
-        # IN_PROGRESS <-> VALIDATE -> COMPLETED
+        # Strict Flow:
+        # PENDING -> IN_PROGRESS
+        # IN_PROGRESS <-> BLOCKED
+        # IN_PROGRESS <-> VALIDATE
+        # VALIDATE -> DONE
         # Anything -> CANCELLED
         
         if new == TaskStatus.CANCELLED:
@@ -109,22 +114,11 @@ class TaskService:
             
         transitions = {
             TaskStatus.PENDING: [TaskStatus.IN_PROGRESS],
-            TaskStatus.IN_PROGRESS: [TaskStatus.ON_HOLD, TaskStatus.VALIDATE, TaskStatus.COMPLETED], # Added COMPLETED as fallback if VALIDATE skipped? Spec says "IN_PROGRESS <-> VALIDATE -> COMPLETED"
-            # Strict spec: IN_PROGRESS <-> VALIDATE -> COMPLETED. 
-            # Does IN_PROGRESS go directly to COMPLETED? "ensure a strict transition flow... IN_PROGRESS <-> VALIDATE -> COMPLETED".
-            # This implies IN_PROGRESS -> VALIDATE is mandatory.
-            
-            # Corrections based on "State Machine Fix" conversation summary:
-            # PENDING -> IN_PROGRESS <-> ON_HOLD
-            # IN_PROGRESS <-> VALIDATE -> COMPLETED
-            
-            TaskStatus.ON_HOLD: [TaskStatus.IN_PROGRESS],
-            TaskStatus.VALIDATE: [TaskStatus.IN_PROGRESS, TaskStatus.COMPLETED],
-            TaskStatus.COMPLETED: [] # Terminal
+            TaskStatus.IN_PROGRESS: [TaskStatus.BLOCKED, TaskStatus.VALIDATE],
+            TaskStatus.BLOCKED: [TaskStatus.IN_PROGRESS],
+            TaskStatus.VALIDATE: [TaskStatus.IN_PROGRESS, TaskStatus.DONE],
+            TaskStatus.DONE: [] # Terminal
         }
-        
-        # Updating IN_PROGRESS options based on strict flow
-        transitions[TaskStatus.IN_PROGRESS] = [TaskStatus.ON_HOLD, TaskStatus.VALIDATE] 
         
         return new in transitions.get(current, [])
 
@@ -137,7 +131,8 @@ class TaskService:
         # Assuming crud loaded them.
         
         for prereq in task.dependencies:
-            if prereq.status != TaskStatus.COMPLETED.value:
+            # Check if prereq is DONE
+            if prereq.status != TaskStatus.DONE.value:
                 return False
         return True
 

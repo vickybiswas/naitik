@@ -1,5 +1,6 @@
 'use client';
 
+import { z } from 'zod';
 import type * as Types from '@/lib/types/generated';
 import * as Schemas from '@/lib/validators/schemas';
 
@@ -180,7 +181,7 @@ class MockDataGenerator {
       'Security',
     ];
 
-    const statuses: Array<'pending' | 'in-progress' | 'on-hold' | 'completed'> = ['pending', 'in-progress', 'on-hold', 'completed'];
+    const statuses: Array<'pending' | 'in-progress' | 'blocked' | 'done'> = ['pending', 'in-progress', 'blocked', 'done'];
     const priorities: Array<'low' | 'medium' | 'high' | 'critical'> = ['low', 'medium', 'high'];
     const users = this.generateUsers();
     const tasks: Types.Task[] = [];
@@ -396,7 +397,7 @@ export class DataService {
     }
 
     if (this.isLiveMode) {
-      return this.patchToAPI(`/tasks/${id}`, updates);
+      return this.putToAPI(`/tasks/${id}`, updates);
     }
 
     // Mock mode
@@ -436,8 +437,8 @@ export class DataService {
     return true;
   }
 
-  async createEvent(data: Omit<Types.Event, 'id' | 'created_at' | 'updated_at'>): Promise<Types.Event | null> {
-    const validated = Schemas.EventSchema.safeParse(data);
+  async createEvent(data: z.infer<typeof Schemas.EventCreateSchema>): Promise<Types.Event | null> {
+    const validated = Schemas.EventCreateSchema.safeParse(data);
     if (!validated.success) {
       console.error('Validation error:', validated.error);
       return null;
@@ -621,6 +622,26 @@ export class DataService {
       headers,
       body: JSON.stringify(data),
     });
+    return response.json();
+  }
+
+  private async putToAPI(endpoint: string, data: any): Promise<any> {
+    const baseUrl = this.getApiBaseUrl();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'ngrok-skip-browser-warning': 'true',
+    };
+    const token = this.getAuthToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${baseUrl}${endpoint}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(data),
+    });
+    if (!response.ok) throw new Error(`API error: ${response.status}`);
     return response.json();
   }
 

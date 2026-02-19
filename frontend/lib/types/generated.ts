@@ -63,7 +63,7 @@ export interface Task {
   event_id: string;
   name: string;
   description?: string;
-  status: 'pending' | 'in-progress' | 'on-hold' | 'completed' | 'cancelled';
+  status: 'pending' | 'in-progress' | 'blocked' | 'validate' | 'done' | 'cancelled';
   assigned_user_id: string;
   role_id: string;
   priority?: 'low' | 'medium' | 'high' | 'critical';
